@@ -4,6 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f3fc">
+<script>
+/* app icon (browser tab + home screen): drawn in the accent colour, redrawn whenever the accent changes */
+window.btIcon=function(a,ink){try{a=a||"#a66dd4";ink=ink||"#ffffff";
+var svg="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='15' fill='"+a+"'/><path d='M32 22c-5-3-12-3-18-1v27c6-2 13-2 18 1 5-3 12-3 18-1V21c-6-2-13-2-18 1z' fill='"+ink+"'/><path d='M32 22v27' stroke='"+a+"' stroke-width='2.5' fill='none'/><path d='M49 7l2 5.5 5.5 2-5.5 2L49 22l-2-5.5-5.5-2 5.5-2z' fill='#ffd86b'/></svg>";
+var c=document.createElement("canvas");c.width=c.height=192;var x=c.getContext("2d");x.scale(3,3);
+x.fillStyle=a;x.beginPath();if(x.roundRect)x.roundRect(0,0,64,64,15);else x.rect(0,0,64,64);x.fill();
+x.fillStyle=ink;x.beginPath();x.moveTo(32,22);x.bezierCurveTo(27,19,20,19,14,21);x.lineTo(14,48);x.bezierCurveTo(20,46,27,46,32,49);x.bezierCurveTo(37,46,44,46,50,48);x.lineTo(50,21);x.bezierCurveTo(44,19,37,19,32,22);x.fill();
+x.strokeStyle=a;x.lineWidth=2.5;x.beginPath();x.moveTo(32,22);x.lineTo(32,49);x.stroke();
+x.fillStyle="#ffd86b";x.beginPath();x.moveTo(49,7);x.lineTo(51,12.5);x.lineTo(56.5,14.5);x.lineTo(51,16.5);x.lineTo(49,22);x.lineTo(47,16.5);x.lineTo(41.5,14.5);x.lineTo(47,12.5);x.fill();
+var png=c.toDataURL("image/png");
+document.querySelectorAll("link[data-bticon]").forEach(function(l){l.remove();});
+[["icon","image/svg+xml","data:image/svg+xml,"+encodeURIComponent(svg)],["icon","image/png",png],["apple-touch-icon","",png]].forEach(function(t){var l=document.createElement("link");l.rel=t[0];if(t[1])l.type=t[1];l.href=t[2];l.setAttribute("data-bticon","1");document.head.appendChild(l);});
+}catch(e){}};
+btIcon();
+</script>
 <title>Book Tally</title>
 <style>
 :root{--accent:#a66dd4;--ink:#fff;--bg:#f8f3fc;--panel:#fff;--sunk:#efe7f6;--line:#e3d8ec;--text:#3b3340;--muted:#8d8296;--accent-soft:#eadcf6;--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--gold:#f5b301;--green:#6fae6f}
@@ -1001,7 +1016,7 @@ function applyTheme(){
   r.setProperty("--accent-soft",night?mix(bg,s.accent,.3):mix(bg,s.accent,.2));
   r.setProperty("--ink",lum(s.accent)>.62?"#2b2430":"#ffffff");
   r.setProperty("--font",fontCSS(s.font||"system",1));r.setProperty("--fonth",fontCSS(s.fontH||"same"));r.setProperty("--fontn",fontCSS(s.fontN||"same"));loadFonts();
-  const m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute("content",bg);
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute("content",bg);if(window.btIcon)btIcon(s.accent,lum(s.accent)>.62?"#2b2430":"#ffffff");
 }
 
 /* ================= UI helpers ================= */
