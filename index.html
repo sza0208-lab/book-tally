@@ -1915,6 +1915,7 @@ ACT.saveSession=()=>{
     if(b.status==="toread"||b.status==="paused"){b.status="reading";if(!b.start)b.start=rec.date;}
     if(b.pct>=99.5&&b.status!=="finished"){b.status="finished";if(!b.finish)b.finish=rec.date;msg="Session saved — marked as finished 🎉";}
   }
+  if(b.status==="finished"&&b.pct>=99.5){const ls=sessOf(b.id).pop();if(ls&&ls.id===rec.id){b.finish=rec.date;if(b.start&&b.start>b.finish)b.start=b.finish;}}
   touch(b);saveNow();UI.date=rec.date<=ymd()?rec.date:UI.date;closePage();toast(msg);
 };
 ACT.delSession=async()=>{
