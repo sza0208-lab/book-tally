@@ -1045,15 +1045,21 @@ function openPage(name,props){
   try{history.pushState({pg:pages.length},"");}catch(e){histOK=false;}
   return p;
 }
-function closePage(){
-  const p=pages.pop();if(!p)return;
+let popQ=[];
+function flushPopQ(){const q=popQ;popQ=[];q.forEach(fn=>{try{fn();}catch(e){console.error(e);}});}
+/* closePage(then): "then" runs only after the browser history has finished going back, so a page opened by it
+   is not pushed while the back-step is still pending (that race made Back leave the app for the browser home page) */
+function closePage(then){
+  const p=pages.pop();if(!p){if(then)then();return;}
   if(p.onClose)p.onClose();
   p.el.remove();
-  if(histOK){skipPop++;try{history.back();}catch(e){skipPop--;}}
+  let waiting=false;
+  if(histOK){skipPop++;try{history.back();waiting=true;}catch(e){skipPop--;}}
   const top=pages[pages.length-1];if(top)drawPage(top);
   render();
+  if(then){if(waiting){popQ.push(then);setTimeout(flushPopQ,400);}else then();}
 }
-window.addEventListener("popstate",()=>{if(skipPop>0){skipPop--;return;}if(pages.length){const p=pages.pop();if(p.onClose)p.onClose();p.el.remove();const top=pages[pages.length-1];if(top)drawPage(top);render();}});
+window.addEventListener("popstate",()=>{if(skipPop>0){skipPop--;if(!skipPop)flushPopQ();return;}if(pages.length){const p=pages.pop();if(p.onClose)p.onClose();p.el.remove();const top=pages[pages.length-1];if(top)drawPage(top);render();}});
 const redrawTop=()=>{const p=pages[pages.length-1];if(p)drawPage(p);};
 ACT.back=()=>closePage();
 const phead=(title,right)=>'<div class="phead"><button class="pb" data-act="back">'+ic("left")+' Back</button><div class="pt">'+title+'</div><div class="pr">'+(right||"")+"</div></div>";
@@ -2004,9 +2010,9 @@ PAGES.pick=function(pr){
 };
 function pickBook(o){openPage("pick",o);}
 CHG.pickSort=el=>{const p=pages[pages.length-1];p.props.sort=el.value;$("#pickgrid",p.el).innerHTML=pickGridHTML(p.props);};
-ACT.pickIt=el=>{const cb=pages[pages.length-1].props.onPick;closePage();cb(el.dataset.id);};
-ACT.pickAdd=()=>{const cb=pages[pages.length-1].props.onPick;closePage();openPage("add",{after:cb});};
-ACT.pickRandom=()=>{const c=S.books.filter(b=>b.status==="toread"||b.status==="reading"||b.status==="paused");if(!c.length){toast("No unread books to choose from");return;}const b=c[Math.floor(Math.random()*c.length)];const cb=pages[pages.length-1].props.onPick;closePage();toast("🎲 "+b.title);cb(b.id);};
+ACT.pickIt=el=>{const cb=pages[pages.length-1].props.onPick;closePage(()=>cb(el.dataset.id));};
+ACT.pickAdd=()=>{const cb=pages[pages.length-1].props.onPick;closePage(()=>openPage("add",{after:cb}));};
+ACT.pickRandom=()=>{const c=S.books.filter(b=>b.status==="toread"||b.status==="reading"||b.status==="paused");if(!c.length){toast("No unread books to choose from");return;}const b=c[Math.floor(Math.random()*c.length)];const cb=pages[pages.length-1].props.onPick;closePage(()=>{toast("🎲 "+b.title);cb(b.id);});};
 
 /* ================= Add book (Open Library + Google Books) ================= */
 const OLF="key,title,author_name,cover_i,number_of_pages_median,first_publish_year,isbn,publisher,subject,language";
