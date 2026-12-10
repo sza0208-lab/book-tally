@@ -21,7 +21,7 @@ btIcon();
 </script>
 <title>Book Tally</title>
 <style>
-:root{--accent:#a66dd4;--ink:#fff;--bg:#f8f3fc;--panel:#fff;--sunk:#efe7f6;--line:#e3d8ec;--text:#3b3340;--muted:#8d8296;--accent-soft:#eadcf6;--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--gold:#f5b301;--green:#6fae6f}
+:root{--accent:#a66dd4;--ink:#fff;--bg:#f5f2f8;--panel:#fff;--sunk:#efe7f6;--line:#e3d8ec;--text:#3b3340;--muted:#8d8296;--accent-soft:#eadcf6;--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--gold:#f5b301;--green:#6fae6f}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 var(--font)}
@@ -98,7 +98,7 @@ h2,h3{margin:0}
 .cv.ph{display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;overflow:hidden;color:#fff;font-weight:700;font-size:.78rem;line-height:1.15;word-break:break-word}
 .cv.xs{width:46px;flex:none}.cv.sm{width:64px;flex:none}.cv.md{width:96px;flex:none}.cv.lg{width:104px;flex:none}
 .cv.xs.ph{font-size:.45rem;padding:2px}.cv.sm.ph{font-size:.55rem}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 12px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 12px}.grid>.tile{min-width:0}
 .tile{display:flex;flex-direction:column;gap:6px;align-items:stretch;text-align:center}
 .tile .nm{font-size:.82rem;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.4em}
 .tile .pill{justify-content:center}
@@ -950,7 +950,7 @@ const LSK="bookTally.state.v1";
 
 /* ================= state / storage ================= */
 const defaults=()=>({v:1,books:[],sessions:[],notes:[],collections:[{id:"c-fav",name:"Favourites",emoji:"❤️"}],subjects:SEED_SUBJECTS.map((n,i)=>({id:"s-"+i,name:n,emoji:""})),
-  settings:{dailyGoal:50,monthlyGoal:4,annualGoal:50,goalShow:"day",accent:"#a66dd4",bg:"#f8f3fc",night:false,font:"system",backupDays:3},timer:null,lastBackup:0});
+  settings:{dailyGoal:50,monthlyGoal:4,annualGoal:50,goalShow:"day",accent:"#a66dd4",bg:"#f8f3fc",bgAuto:true,night:false,font:"system",backupDays:3},timer:null,lastBackup:0});
 const newBook=(o)=>Object.assign({id:uid("b"),title:"",author:"",status:"toread",cover:"",format:"Paperback",pages:0,chapters:0,desc:"",publisher:"",year:"",
   series:{on:false,name:"",num:1},language:"",translators:"",isbn10:"",isbn13:"",asin:"",fiction:true,subjects:[],collections:[],ownership:"none",
   loan:{on:false,borrow:"",due:"",lender:"",review:"None",comment:""},gift:{on:false,received:"",by:"",review:"None",comment:""},
@@ -1005,7 +1005,8 @@ const sessOf=id=>S.sessions.filter(s=>s.bookId===id).sort(byDT);
 function decTxt(k,d){const c=S.settings.icons,v=c&&c[k];return v&&!/^data:image[/]/.test(v)?v:d;}
 function applyTheme(){
   const s=S.settings, night=!!s.night;
-  const bg=night?mix(s.bg,"#000000",.86):s.bg, text=night?"#ece6f2":"#3b3340";
+  const auto=s.bgAuto!==false;
+  const bg=night?mix(s.bg,"#000000",.86):(auto?mix("#f7f7f8",s.accent,.06):s.bg), text=night?"#ece6f2":(auto?mix("#2f2f33",s.accent,.1):"#3b3340");
   const panel=night?mix(bg,"#ffffff",.08):mix(bg,"#ffffff",.7);
   const r=document.documentElement.style;
   r.setProperty("--bg",bg);r.setProperty("--text",text);r.setProperty("--panel",panel);
@@ -1616,7 +1617,7 @@ VIEWS.settings=function(){
   let h='<div class="topline"><span class="ttl"><span class="tw">Settings</span></span><span class="lcount">make it yours '+DS()+'</span></div><!--BODY-->';
   h+=secBox("goals","Goals",row("Daily goal (pages)",fInp(scSet(),"dailyGoal",{type:"number",mode:"numeric",t:"num",w:"90px",min:0}))+row("Monthly goal (books)",fInp(scSet(),"monthlyGoal",{type:"number",mode:"numeric",t:"num",w:"90px",min:0}))+row("Yearly goal (books)",fInp(scSet(),"annualGoal",{type:"number",mode:"numeric",t:"num",w:"90px",min:0})));
   h+=listEditor("collections","Collections","New collection…")+listEditor("subjects","Subjects","New subject…");
-  h+=secBox("look","Appearance",row("Accent colour",'<input type="color" value="'+s.accent+'" data-ss="1" data-f="accent" data-t="text" data-theme="1">')+row("Background colour",'<input type="color" value="'+s.bg+'" data-ss="1" data-f="bg" data-t="text" data-theme="1">')+row("Night mode",fTog(scSet(),"night",false).replace('data-t="bool"','data-t="bool" data-theme="1"'))+row("Fonts",'<button class="stsel2 ed" data-act="fonts">'+esc(fontName(S.settings.fontH||"same")==="Same as text"?fontName(S.settings.font||"system"):fontName(S.settings.fontH))+" · "+esc(fontName(S.settings.font||"system"))+" "+ic("right")+'</button>'));
+  h+=secBox("look","Appearance",row("Accent colour",'<input type="color" value="'+s.accent+'" data-ss="1" data-f="accent" data-t="text" data-theme="1">')+row("Background follows accent",fTog(scSet(),"bgAuto",true).replace('data-t="bool"','data-t="bool" data-theme="1"'))+(s.bgAuto===false?row("Background colour",'<input type="color" value="'+s.bg+'" data-ss="1" data-f="bg" data-t="text" data-theme="1">'):"")+row("Night mode",fTog(scSet(),"night",false).replace('data-t="bool"','data-t="bool" data-theme="1"'))+row("Fonts",'<button class="stsel2 ed" data-act="fonts">'+esc(fontName(S.settings.fontH||"same")==="Same as text"?fontName(S.settings.font||"system"):fontName(S.settings.fontH))+" · "+esc(fontName(S.settings.font||"system"))+" "+ic("right")+'</button>'));
   const days=S.lastBackup?Math.floor((Date.now()-S.lastBackup)/864e5):null;
   let b=fileCard()+'<p class="muted small" style="margin:0 0 10px">Your data stays on this device only. The backup is one .json file — save it somewhere safe (Drive, WhatsApp to yourself, email) and restore it on any device.</p>';
   b+='<p class="small" style="margin:0 0 10px">'+(S.lastBackup?"Last backup: "+new Date(S.lastBackup).toLocaleString()+" ("+(days===0?"today":days+" day"+(days===1?"":"s")+" ago")+")":"No backup yet.")+" · "+S.books.length+" books, "+S.sessions.length+" sessions, "+S.notes.length+" notes</p>";
@@ -2760,7 +2761,7 @@ function readInto(el,isChange){
       if(v==="finished"){if(!o.finish)o.finish=ymd();if(o.pages){o.progress=o.pages;o.pct=100;}}
     }
     touch(o);
-  }else if(el.dataset.ss){save();if(el.dataset.theme||path==="accent"||path==="bg"||path==="night"||path==="font")applyTheme();}
+  }else if(el.dataset.ss){save();if(el.dataset.theme||path==="accent"||path==="bg"||path==="night"||path==="font")applyTheme();if(path==="bgAuto")render();}
   if(isChange&&el.dataset.rr)redrawTop();
 }
 document.addEventListener("click",e=>{const el=e.target.closest("[data-act]");if(!el)return;const f=ACT[el.dataset.act];if(f)f(el,e);});
