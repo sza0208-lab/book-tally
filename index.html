@@ -2650,6 +2650,16 @@ const vTxt=(v,t)=>t==="time"?hm(v):Math.round(v).toLocaleString()+" "+(t==="chap
 function streakList(sums,from,to){const ds=Object.keys(sums).filter(d=>(!from||d>=from)&&(!to||d<=to)).sort(),out=[];let s=null,p=null;for(const d of ds){if(p&&addDays(p,1)===d){s.end=d;s.n++;}else{s={start:d,end:d,n:1};out.push(s);}p=d;}return out;}
 function speedOf(ss){let p=0,m=0;ss.forEach(s=>{if((s.min||0)>0&&(s.pagesRead||0)>0){p+=s.pagesRead;m+=s.min;}});return m?p/m*60:0;}
 const spdTxt=v=>v?(v>=10?Math.round(v):v.toFixed(1))+" p/h":"–";
+/* speed for one book: pages/hour if sessions have pages, otherwise chapters/hour, otherwise %/hour */
+function bookSpeedTxt(ss){
+  const p=speedOf(ss);if(p)return spdTxt(p);
+  const f=v=>(v>=10?Math.round(v):v.toFixed(1));
+  let c=0,m=0;ss.forEach(x=>{if(x.mode==="chapters"&&(x.min||0)>0){c+=chOf(x);m+=x.min;}});
+  if(m&&c)return f(c/m*60)+" ch/h";
+  let q=0;m=0;ss.forEach(x=>{if(x.mode==="percent"&&(x.min||0)>0){q+=Math.max(0,(x.end||0)-(x.start||0));m+=x.min;}});
+  if(m&&q)return f(q/m*60)+" %/h";
+  return "–";
+}
 function buys(from,to,books){const r=(books||SBf()).filter(b=>b.purchase&&b.purchase.on&&(!from||(b.purchase.date&&b.purchase.date>=from&&b.purchase.date<=to)));const cur={};r.forEach(b=>{const c=(b.purchase.currency||"").trim()||"$";cur[c]=(cur[c]||0)+num(b.purchase.price);});return {n:r.length,cur};}
 const moneyTxt=cur=>{const k=Object.keys(cur).filter(c=>cur[c]>0);return k.length?k.map(c=>c+" "+cur[c].toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})).join(" · "):"–";};
 const sxCard=(ic,v,l)=>'<div class="stat"><em>'+ico(ic)+"</em><b>"+v+"</b><span>"+l+"</span></div>";
@@ -2748,7 +2758,7 @@ function bookOverview(b,ss){
   const a=b.start&&b.start<first?b.start:first,z=b.status==="finished"&&b.finish?b.finish:last,per=Math.max(1,dd(a,z)+1),lastRead=b.status==="finished"&&b.finish&&b.finish>last?b.finish:last;
   let est="";
   if(b.status==="reading"&&b.pct>0&&b.pct<100){const pace=b.pct/(dd(first,ymd())+1),left=Math.ceil((100-b.pct)/pace);if(left<=730)est=fmtD(addDays(ymd(),left));}
-  return '<div class="card sxb"><h3>Reading overview</h3><div class="cards">'+sxCard("sx_rtime",mn?hm(mn):"–","total time")+sxCard("sx_sess",ss.length,"sessions")+(pg||!ch?sxCard("sx_pages",pg.toLocaleString(),"pages read"):"")+(ch?sxCard("sx_pages",ch,"chapters read"):"")+sxCard("sx_speed",spdTxt(speedOf(ss)),"avg speed")+sxCard("sx_days",per+(per===1?" day":" days"),"reading period")+"</div>"
+  return '<div class="card sxb"><h3>Reading overview</h3><div class="cards">'+sxCard("sx_rtime",mn?hm(mn):"–","total time")+sxCard("sx_sess",ss.length,"sessions")+(pg||!ch?sxCard("sx_pages",pg.toLocaleString(),"pages read"):"")+(ch?sxCard("sx_pages",ch,"chapters read"):"")+sxCard("sx_speed",bookSpeedTxt(ss),"avg speed")+sxCard("sx_days",per+(per===1?" day":" days"),"reading period")+"</div>"
     +'<div class="orow"><span>Started</span><b>'+fmtD(a)+'</b></div><div class="orow"><span>Last read</span><b>'+fmtD(lastRead)+"</b></div>"+(est?'<div class="orow"><span>Est. completion</span><b>'+est+"</b></div>":"")
     +'<h3 style="margin-top:12px">Reading activity</h3><p class="muted small" style="margin:0 0 6px">12 weeks '+(b.status==="reading"?"up to today":"ending "+fmtD(lastRead))+"</p>"+heatHTML(sm,pg||!ch?"pages":"chapters",12,true,b.status==="reading"?ymd():lastRead)+"</div>";
 }
