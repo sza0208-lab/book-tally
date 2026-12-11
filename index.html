@@ -1044,15 +1044,32 @@ async function load(){
       });
       S.settings.chFix1=true;
     }
+    /* chFix2: a chapter session whose Start equals the chapter the previous session ended on (e.g. typed "36 → 44" after finishing 36)
+       counted that chapter twice (+9 instead of +8). Move such starts to the next chapter. Runs once, in true end-time order. */
     if(S&&S.settings&&!S.settings.endFix1){
       S.sessions.forEach(x=>{if(x.date&&x.time&&durSecs(x)>0&&tSt(x)+durSecs(x)>=86400)x.date=addDays(x.date,1);});
       S.settings.endFix1=true;
+    }
+    if(S&&S.settings&&!S.settings.chFix2){
+      const by2={};S.sessions.forEach(x=>{if(x.mode==="chapters"&&x.time)(by2[x.bookId]=by2[x.bookId]||[]).push(x);});
+      Object.keys(by2).forEach(id=>{
+        const bk=S.books.find(x=>x.id===id);let prev=null;
+        by2[id].sort(byDT).forEach(x=>{
+          const old=x.end;
+          if(prev!==null&&x.start===prev&&x.end>x.start){x.start+=1;if(bk&&bk.pages&&bk.chapters)x.pagesRead=Math.round(Math.max(0,x.end-x.start+1)*bk.pages/bk.chapters);}
+          prev=old;
+        });
+      });
+      S.settings.chFix2=true;
     }
   }catch(e){}
 }
 const book=id=>S.books.find(b=>b.id===id);
 const touch=o=>{o.updatedAt=Date.now();save();};
-const byDT=(a,b)=>((a.date||"")+(a.time||"")).localeCompare((b.date||"")+(b.time||""));
+/* Order sessions by when they ENDED (date = day it ended, so a session that runs past midnight sorts by its end time, not its start time) */
+const endSec=s=>{if(!s.time)return 0;const e=tSt(s)+durSecs(s);return e>=86400?e-86400:e;};
+const endKey=s=>(s.date||"")+String(endSec(s)).padStart(6,"0");
+const byDT=(a,b)=>endKey(a).localeCompare(endKey(b))||(a.createdAt||0)-(b.createdAt||0);
 const sessOf=id=>S.sessions.filter(s=>s.bookId===id).sort(byDT);
 
 /* ================= theme ================= */
@@ -1926,7 +1943,7 @@ ACT.chipAdd=()=>{const p=pages[pages.length-1],b=book(p.props.bk),k=p.props.kind
 
 /* ================= Session page ================= */
 function defStartEnd(b,mode){
-  if(mode==="chapters"){const ch=b&&b.chapters&&b.pct?Math.floor(b.pct/100*b.chapters):0,s=ch?ch+1:1;return [s,s];}
+  if(mode==="chapters"){const ls=b?sessOf(b.id).filter(x=>x.mode==="chapters").pop():null,ch=b&&b.chapters&&b.pct?Math.floor(b.pct/100*b.chapters):0,s=ls?ls.end+1:(ch?ch+1:1);return [s,s];}
   if(mode==="percent"){const p=Math.round(b?b.pct:0);return [p,p];}
   const p=Math.round(b?b.progress:0);return [p,p];
 }
@@ -1946,6 +1963,7 @@ PAGES.session=function(pr,p){
   if(D.mode==="chapters"&&b&&!b.chapters)h+='<p class="small muted" style="margin:6px 0">To track progress by chapters, enter the number of chapters in the book (Book → About).</p>';
   if(D.mode==="percent")h+=row("Start %",fStep(sc,"start"))+row("Read progress %",fStep(sc,"end"));
   else h+=row("Start "+(D.mode==="chapters"?"chapter":"page"),fStep(sc,"start"))+row("End "+(D.mode==="chapters"?"chapter":"page"),fStep(sc,"end"));
+  if(D.mode==="chapters")h+='<p class="small muted" style="margin:6px 0 0">Start = the first chapter you read this time. If you enter the chapter you had already finished (e.g. you were on 36 and type 36 → 44), it is counted from the next chapter, so you get +8, not +9.</p>';
   h+='<p class="muted" style="margin:14px 0 0">How long was your reading session?</p>'+row("Include duration",fTog(sc,"durOn",true));
   if(D.durOn)h+=row("Duration",fInp(sc,"durH",{type:"number",mode:"numeric",t:"num",w:"64px",min:0})+" h "+fInp(sc,"durM",{type:"number",mode:"numeric",t:"num",w:"64px",min:0})+" min "+fInp(sc,"durS",{type:"number",mode:"numeric",t:"num",w:"64px",min:0})+" s");
   h+='<p class="muted" style="margin:14px 0 0">Do you want to rate this book for this reading time?</p>'+row("Rating",rater(sc,"rating"));
@@ -1963,11 +1981,16 @@ function recalcProgress(b){
 }
 ACT.saveSession=()=>{
   const D=DRAFT,b=book(D.bookId);if(!b){toast("Choose a book first");return;}
-  const start=num(D.start),end=D.mode==="percent"?Math.min(100,num(D.end)):num(D.end);
+  let start=num(D.start);const end=D.mode==="percent"?Math.min(100,num(D.end)):num(D.end);
   if(end<start){toast("The end must not be before the start");return;}
+  const rec={id:D.id||uid("x"),bookId:b.id,format:D.format,mode:D.mode,start,end,pagesRead:0,min:D.durOn?num(D.durH)*60+num(D.durM):0,sec:D.durOn?Math.max(0,Math.min(59,Math.round(num(D.durS)))):0,date:D.date||ymd(),time:D.time||nowT(),rating:num(D.rating),createdAt:D.createdAt||Date.now(),updatedAt:Date.now()};
+  if(D.mode==="chapters"&&end>start){   /* typed the chapter you were already on → count from the next one */
+    const pv=S.sessions.filter(x=>x.bookId===b.id&&x.mode==="chapters"&&x.id!==rec.id&&byDT(x,rec)<0).sort(byDT).pop();
+    if(pv&&pv.end===start){start+=1;rec.start=start;}
+  }
   let pr=0;
   if(D.mode==="pages")pr=end-start;else if(D.mode==="chapters")pr=b.pages&&b.chapters?Math.round((end-start+1)*b.pages/b.chapters):0;else pr=b.pages?Math.round((end-start)/100*b.pages):0;
-  const rec={id:D.id||uid("x"),bookId:b.id,format:D.format,mode:D.mode,start,end,pagesRead:pr,min:D.durOn?num(D.durH)*60+num(D.durM):0,sec:D.durOn?Math.max(0,Math.min(59,Math.round(num(D.durS)))):0,date:D.date||ymd(),time:D.time||nowT(),rating:num(D.rating),createdAt:D.createdAt||Date.now(),updatedAt:Date.now()};
+  rec.pagesRead=pr;
   const i=S.sessions.findIndex(x=>x.id===rec.id),isNew=i<0;
   if(isNew)S.sessions.push(rec);else S.sessions[i]=rec;
   recalcProgress(b);if(rec.rating>0)b.rating=rec.rating;
@@ -2917,7 +2940,7 @@ window.addEventListener("pagehide",saveNow);
   }
   if(S.timer&&S.timer.running)wake();
   setInterval(tickUI,1000);
-  window.BT={S:()=>S,ACT,UI,openPage,pages,render,FS,fileConnect,fileWrite,decodeCanvas,photoDecode,mergeRes,normGB,normOL,SOURCES,doSearch,CHG,newBook};   // handy for testing
+  window.BT={load,S:()=>S,ACT,UI,openPage,pages,render,FS,fileConnect,fileWrite,decodeCanvas,photoDecode,mergeRes,normGB,normOL,SOURCES,doSearch,CHG,newBook};   // handy for testing
 })();
 })();
 </script>
