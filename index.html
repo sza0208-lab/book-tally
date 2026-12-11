@@ -789,6 +789,22 @@ h2,h3,.ttl,.pt,.vinfo .tt,.gtt,.gh2{font-family:var(--fonth)}
 .dpg .dd.td{border:1.5px solid var(--accent)}
 .dpg .dd.sel{background:var(--accent);color:var(--ink);border-color:var(--accent);font-weight:800}
 .dpg .dd:disabled{opacity:.3}
+.tph{display:flex;align-items:center;justify-content:center;gap:2px;background:var(--accent-soft);border-radius:18px;padding:10px 8px;margin-bottom:10px;color:var(--text)}
+.tph i{font-style:normal;font-size:2.4rem;font-weight:700;line-height:1}
+.tsg{font-size:2.4rem;font-weight:700;line-height:1;padding:4px 10px;border-radius:14px;color:var(--text);background:transparent;min-width:64px}
+.tsg.on{background:var(--accent);color:var(--ink)}
+.tap{display:flex;flex-direction:column;gap:4px;margin-left:10px}
+.tap button{padding:5px 10px;border-radius:10px;font-weight:700;font-size:.82rem;color:var(--text);background:transparent;border:1.5px solid var(--line)}
+.tap button.on{background:var(--accent);color:var(--ink);border-color:var(--accent)}
+.tdial{position:relative;width:220px;height:220px;margin:0 auto;border-radius:50%;background:var(--sunk);touch-action:manipulation;cursor:pointer}
+.tdial u{position:absolute;text-decoration:none;pointer-events:none}
+.thand{left:109px;width:2px;background:var(--accent);transform-origin:50% 100%}
+.tdot{left:107px;top:107px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.tknob{width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:var(--accent)}
+.tknob.sm{width:10px;height:10px;margin:-5px 0 0 -5px}
+.tn{position:absolute;width:38px;height:38px;margin:-19px 0 0 -19px;display:flex;align-items:center;justify-content:center;font-size:.95rem;font-weight:500;color:var(--text);pointer-events:none}
+.tn.on{color:var(--ink);font-weight:800}
+.dpf .tpok{background:var(--accent);color:var(--ink)}
 .dpf{display:flex;justify-content:space-between;gap:6px;margin-top:10px}
 .dpf button{flex:1;border-radius:999px;background:var(--accent-soft);padding:6px 4px;font-weight:600;font-size:.85rem;color:var(--text)}
 .perb{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:1rem;color:var(--text);background:none}
@@ -1069,7 +1085,7 @@ const scBook=b=>({a:'data-bk="'+b.id+'"',o:b});
 const scDraft=()=>({a:'data-dr="1"',o:DRAFT});
 const scSet=()=>({a:'data-ss="1"',o:S.settings});
 let DRAFT={};
-const fInp=(sc,path,o)=>{o=o||{};if(o.type==="date")return dFld(sc,path);return '<input type="'+(o.type||"text")+'"'+(o.mode?' inputmode="'+o.mode+'"':"")+' value="'+esc(getPath(sc.o,path)==null?"":getPath(sc.o,path))+'" placeholder="'+esc(o.ph||"")+'" '+sc.a+' data-f="'+path+'" data-t="'+(o.t||"text")+'"'+(o.rr?' data-rr="1"':"")+(o.cls?' class="'+o.cls+'"':"")+(o.min!=null?' min="'+o.min+'"':"")+(o.w?' style="width:'+o.w+'"':"")+'>';};
+const fInp=(sc,path,o)=>{o=o||{};if(o.type==="date")return dFld(sc,path);if(o.type==="time")return tFld(sc,path);return '<input type="'+(o.type||"text")+'"'+(o.mode?' inputmode="'+o.mode+'"':"")+' value="'+esc(getPath(sc.o,path)==null?"":getPath(sc.o,path))+'" placeholder="'+esc(o.ph||"")+'" '+sc.a+' data-f="'+path+'" data-t="'+(o.t||"text")+'"'+(o.rr?' data-rr="1"':"")+(o.cls?' class="'+o.cls+'"':"")+(o.min!=null?' min="'+o.min+'"':"")+(o.w?' style="width:'+o.w+'"':"")+'>';};
 const fSel=(sc,path,opts,o)=>{o=o||{};const cur=getPath(sc.o,path);return '<select '+sc.a+' data-f="'+path+'" data-t="text"'+(o.rr?' data-rr="1"':"")+">"+opts.map(x=>{const v=Array.isArray(x)?x[0]:x,l=Array.isArray(x)?x[1]:x;return '<option value="'+esc(v)+'"'+(String(cur)===String(v)?" selected":"")+">"+esc(l)+"</option>";}).join("")+"</select>";};
 const fTog=(sc,path,rr)=>'<label class="sw"><input type="checkbox" '+sc.a+' data-f="'+path+'" data-t="bool"'+(rr?' data-rr="1"':"")+(getPath(sc.o,path)?" checked":"")+"><span></span></label>";
 const fArea=(sc,path,ph,rows)=>'<textarea rows="'+(rows||3)+'" '+sc.a+' data-f="'+path+'" data-t="text" placeholder="'+esc(ph||"")+'">'+esc(getPath(sc.o,path)||"")+"</textarea>";
@@ -2268,7 +2284,55 @@ ACT.dpDay=el=>{
   w.querySelector(".dpop").hidden=true;
 };
 ACT.dpClose=el=>{dpW(el).querySelector(".dpop").hidden=true;};
-document.addEventListener("click",e=>{if(!e.target.closest(".dfw"))document.querySelectorAll(".dpop").forEach(x=>{x.hidden=true;});});
+document.addEventListener("click",e=>{if(e.target.isConnected&&!e.target.closest(".dfw"))document.querySelectorAll(".dpop").forEach(x=>{x.hidden=true;});});
+
+/* --- time field: shows h:mm AM/PM, opens a clock dial that follows the theme accent --- */
+const fmtT12=v=>{if(!v||!/^\d{1,2}:\d{2}/.test(v))return "";const h=+v.slice(0,v.indexOf(":")),m=v.slice(v.indexOf(":")+1,v.indexOf(":")+3);return ((h%12)||12)+":"+m+" "+(h>=12?"PM":"AM");};
+function tFld(sc,path){
+  const v=getPath(sc.o,path)||"";
+  return '<span class="dfw tfw"><input type="text" class="dfh" hidden value="'+esc(v)+'" '+sc.a+' data-f="'+path+'" data-t="text"><button type="button" class="dfb'+(v?"":" ph")+'" data-act="timeOpen">'+(v?fmtT12(v):"--:-- --")+'</button><div class="dpop tpop" hidden></div></span>';
+}
+function tpHTML(w){
+  const h=+w.dataset.th,m=+w.dataset.tm,ap=w.dataset.tap,md=w.dataset.tmode,R=88,C=110;
+  const pos=(a,r)=>{const t=a*Math.PI/180;return [C+r*Math.sin(t),C-r*Math.cos(t)];};
+  let nums="",a,xy;
+  if(md==="h"){a=(h%12)*30;for(let i=1;i<=12;i++){const p=pos(i*30,R);nums+='<b class="tn'+(i===h?" on":"")+'" style="left:'+p[0]+'px;top:'+p[1]+'px">'+i+'</b>';}}
+  else{a=m*6;for(let i=0;i<12;i++){const v=i*5,p=pos(v*6,R);nums+='<b class="tn'+(v===m?" on":"")+'" style="left:'+p[0]+'px;top:'+p[1]+'px">'+pad(v)+'</b>';}}
+  xy=pos(a,R);
+  const odd=md==="m"&&m%5!==0;
+  return '<div class="tph"><button type="button" class="tsg'+(md==="h"?" on":"")+'" data-act="tpMode" data-m="h">'+h+'</button><i>:</i><button type="button" class="tsg'+(md==="m"?" on":"")+'" data-act="tpMode" data-m="m">'+pad(m)+'</button><div class="tap"><button type="button" class="'+(ap==="AM"?"on":"")+'" data-act="tpAp" data-v="AM">AM</button><button type="button" class="'+(ap==="PM"?"on":"")+'" data-act="tpAp" data-v="PM">PM</button></div></div>'
+   +'<div class="tdial"><u class="thand" style="top:'+(C-R)+'px;height:'+R+'px;transform:rotate('+a+'deg)"></u><u class="tdot"></u><u class="tknob'+(odd?" sm":"")+'" style="left:'+xy[0]+'px;top:'+xy[1]+'px"></u>'+nums+'</div>'
+   +'<div class="dpf"><button type="button" data-act="tpClr">Clear</button><button type="button" data-act="tpCancel">Cancel</button><button type="button" class="tpok" data-act="tpSet">Set</button></div>';
+}
+const tpDraw=w=>{w.querySelector(".dpop").innerHTML=tpHTML(w);};
+ACT.timeOpen=el=>{
+  const w=dpW(el),p=w.querySelector(".dpop");
+  if(!p.hidden){p.hidden=true;return;}
+  document.querySelectorAll(".dpop").forEach(x=>{x.hidden=true;});
+  const v=w.querySelector(".dfh").value,n=new Date();
+  const h24=/^\d{1,2}:\d{2}/.test(v)?+v.slice(0,v.indexOf(":")):n.getHours(),mi=/^\d{1,2}:\d{2}/.test(v)?+v.slice(v.indexOf(":")+1,v.indexOf(":")+3):n.getMinutes();
+  w.dataset.th=(h24%12)||12;w.dataset.tm=mi;w.dataset.tap=h24>=12?"PM":"AM";w.dataset.tmode="h";
+  tpDraw(w);p.hidden=false;
+};
+ACT.tpMode=el=>{const w=dpW(el);w.dataset.tmode=el.dataset.m;tpDraw(w);};
+ACT.tpAp=el=>{const w=dpW(el);w.dataset.tap=el.dataset.v;tpDraw(w);};
+ACT.tpCancel=el=>{dpW(el).querySelector(".dpop").hidden=true;};
+function tpApply(w,val){
+  const h=w.querySelector(".dfh"),b=w.querySelector(".dfb");
+  h.value=val;readInto(h,true);if(h.dataset.chg&&CHG[h.dataset.chg])CHG[h.dataset.chg](h);
+  b.textContent=val?fmtT12(val):"--:-- --";b.classList.toggle("ph",!val);
+  w.querySelector(".dpop").hidden=true;
+}
+ACT.tpSet=el=>{const w=dpW(el);tpApply(w,pad((+w.dataset.th%12)+(w.dataset.tap==="PM"?12:0))+":"+pad(+w.dataset.tm));};
+ACT.tpClr=el=>tpApply(dpW(el),"");
+document.addEventListener("click",e=>{
+  const d=e.target.closest&&e.target.closest(".tdial");if(!d)return;
+  const w=d.closest(".dfw"),r=d.getBoundingClientRect();
+  const ang=(Math.atan2(e.clientX-(r.left+r.width/2),-(e.clientY-(r.top+r.height/2)))*180/Math.PI+360)%360;
+  if(w.dataset.tmode==="h"){w.dataset.th=Math.round(ang/30)%12||12;w.dataset.tmode="m";}
+  else w.dataset.tm=Math.round(ang/6)%60;
+  tpDraw(w);
+});
 
 /* --- statistics filters (format / collection / subject) --- */
 const sfBook=b=>{const f=UI.stats.f||{};if(f.fmt&&b.format!==f.fmt)return false;if(f.coll&&(b.collections||[]).indexOf(f.coll)<0)return false;if(f.sub&&(b.subjects||[]).indexOf(f.sub)<0)return false;return true;};
