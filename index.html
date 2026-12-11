@@ -915,8 +915,12 @@ const fmtT=t=>{if(!t)return "";const a=t.split(":").map(Number);return ((a[0]%12
 const fmtTs=(h,m,sc)=>((h%12)||12)+":"+pad(m)+(sc?":"+pad(sc):"")+" "+(h<12?"AM":"PM");
 const durSecs=s=>(s.min||0)*60+(s.sec||0);
 const durTxt=s=>{const m=s.min||0,c=s.sec||0;return (m?hm(m):"")+(m&&c?" ":"")+(c?c+" s":"");};
-/* start – end time; seconds only appear when they are not 0 */
-const fmtRange=s=>{if(!s.time)return "";const a=s.time.split(":").map(Number),st=a[0]*3600+a[1]*60+(a[2]||0),d=durSecs(s);const one=x=>fmtTs(Math.floor(x/3600),Math.floor(x%3600/60),x%60);if(!(d>0))return one(st);return one(st)+" – "+one((st+d)%86400);};
+/* start – end time; seconds only appear when they are not 0. A session's date is the day it ENDED (same as Leero);
+   one that runs past midnight started on the day before, so both dates are written: 25/11 11:12 PM – 26/11 12:21 AM */
+const tSt=s=>{const a=s.time.split(":").map(Number);return a[0]*3600+a[1]*60+(a[2]||0);};
+const isCross=s=>!!(s.time&&s.date&&durSecs(s)>0&&tSt(s)+durSecs(s)>=86400);
+const dm=d=>String(d).slice(8,10)+"/"+String(d).slice(5,7);
+const fmtRange=(s,yr)=>{if(!s.time)return "";const st=tSt(s),d=durSecs(s),one=x=>fmtTs(Math.floor(x/3600),Math.floor(x%3600/60),x%60);if(!(d>0))return one(st);if(isCross(s)&&s.date){const d0=addDays(s.date,-1);return fmtD(d0)+", "+one(st)+" – "+fmtD(s.date)+", "+one((st+d)%86400);}return one(st)+" – "+one((st+d)%86400);};
 const nowT=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes());};
 const hm=min=>{min=Math.round(min||0);const h=Math.floor(min/60),m=min%60;return h?h+"h "+pad(m)+"m":m+" min";};
 const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n;};
@@ -1029,6 +1033,10 @@ async function load(){
         });
       });
       S.settings.chFix1=true;
+    }
+    if(S&&S.settings&&!S.settings.endFix1){
+      S.sessions.forEach(x=>{if(x.date&&x.time&&durSecs(x)>0&&tSt(x)+durSecs(x)>=86400)x.date=addDays(x.date,1);});
+      S.settings.endFix1=true;
     }
   }catch(e){}
 }
@@ -1781,7 +1789,7 @@ PAGES.view=function(pr){
     h+=bookOverview(b,ss);let pd="";const d0=ss.length?(b.start&&b.start<=ss[0].date?b.start:ss[0].date):"",dayN=d=>Math.round((parseYmd(d)-parseYmd(d0))/864e5)+1;
     h+='<div class="tl actl">'+ss.slice().reverse().map(s=>{
       const sep=s.date!==pd?'<div class="dsep"><span>Day '+dayN(s.date)+"</span></div>":"";pd=s.date;
-      return sep+'<div class="tli" data-act="editSession" data-id="'+s.id+'"><div class="tlrow"><div class="tlt">'+fmtD(s.date)+", "+fmtRange(s)+((s.min||s.sec)?" · "+durTxt(s):"")+"</div>"+(done&&s.id===last?'<span class="fbadge">Finished</span>':"")+'</div><div class="tt"><b>'+sessLabel(s)+"</b> "+ic("edit")+'</div><div class="muted small">'+posText(s,b)+"</div></div>";}).join("")+'<div class="tli now" style="cursor:default"><div class="tlt">'+fmtD(ymd())+'</div><div class="nohint">How many pages have you read? '+DS()+'</div><div class="nowbtns"><button class="act" data-act="addSession" data-id="'+b.id+'">+ Add reading session</button></div></div></div>';
+      return sep+'<div class="tli" data-act="editSession" data-id="'+s.id+'"><div class="tlrow"><div class="tlt">'+(isCross(s)?"":fmtD(s.date)+", ")+fmtRange(s,true)+((s.min||s.sec)?" · "+durTxt(s):"")+"</div>"+(done&&s.id===last?'<span class="fbadge">Finished</span>':"")+'</div><div class="tt"><b>'+sessLabel(s)+"</b> "+ic("edit")+'</div><div class="muted small">'+posText(s,b)+"</div></div>";}).join("")+'<div class="tli now" style="cursor:default"><div class="tlt">'+fmtD(ymd())+'</div><div class="nohint">How many pages have you read? '+DS()+'</div><div class="nowbtns"><button class="act" data-act="addSession" data-id="'+b.id+'">+ Add reading session</button></div></div></div>';
   }else if(tab==="notes"){
     const ns=S.notes.filter(n=>n.bookId===b.id).sort((a,c)=>c.at-a.at);
     h+=ns.map(noteCard).join("");
@@ -1931,7 +1939,7 @@ PAGES.session=function(pr,p){
   h+='<p class="muted" style="margin:14px 0 0">How long was your reading session?</p>'+row("Include duration",fTog(sc,"durOn",true));
   if(D.durOn)h+=row("Duration",fInp(sc,"durH",{type:"number",mode:"numeric",t:"num",w:"64px",min:0})+" h "+fInp(sc,"durM",{type:"number",mode:"numeric",t:"num",w:"64px",min:0})+" min "+fInp(sc,"durS",{type:"number",mode:"numeric",t:"num",w:"64px",min:0})+" s");
   h+='<p class="muted" style="margin:14px 0 0">Do you want to rate this book for this reading time?</p>'+row("Rating",rater(sc,"rating"));
-  h+='<p class="muted" style="margin:14px 0 0">When was this reading session?</p>'+row("Session date",fInp(sc,"date",{type:"date"}))+row("Session time",fInp(sc,"time",{type:"time"}));
+  h+='<p class="muted" style="margin:14px 0 0">When was this reading session?</p>'+row("Session date",fInp(sc,"date",{type:"date"}))+row("Session time",fInp(sc,"time",{type:"time"}))+'<p class="muted small" style="margin:6px 0 0">Time is when you started. If you read past midnight, set the date to the day you finished.</p>';
   if(D.id)h+='<button class="btn danger block" data-act="delSession" style="margin-top:24px">Delete this session</button>';
   return h+"</div>";
 };
@@ -2000,10 +2008,10 @@ ACT.tmrToggle=()=>{
 ACT.tmrFinish=()=>{
   const t=S.timer;if(!t)return;const e=elapsedMs();
   if(e<3000){toast("The timer hasn't run yet");return;}
-  const tot=Math.max(1,Math.round(e/1000)),min=Math.floor(tot/60),sec=tot%60,id=t.bookId,fmt=t.format,st=new Date(Date.now()-tot*1000),stT=pad(st.getHours())+":"+pad(st.getMinutes())+":"+pad(st.getSeconds()),stD=st.getFullYear()+"-"+pad(st.getMonth()+1)+"-"+pad(st.getDate());
+  const tot=Math.max(1,Math.round(e/1000)),min=Math.floor(tot/60),sec=tot%60,id=t.bookId,fmt=t.format,st=new Date(Date.now()-tot*1000),stT=pad(st.getHours())+":"+pad(st.getMinutes())+":"+pad(st.getSeconds());
   S.timer=null;saveNow();releaseWake();
   while(pages.length&&pages[pages.length-1].name==="timer")closePage();
-  openPage("session",{bookId:id,format:fmt,dur:min,sec,time:stT,date:stD});
+  openPage("session",{bookId:id,format:fmt,dur:min,sec,time:stT});
 };
 ACT.tmrDiscard=()=>{
   if(!S.timer)return;
@@ -2564,9 +2572,10 @@ async function importLeero(files){
         else return;
         if(end<start)return;
         if(mode==="chapters")start+=1; /* Leero's start is where you already were; Book Tally counts from the first chapter you read */
-        const key=b.id+"|"+s.local_date+"|"+s.local_time+"|"+start+"|"+end;if(have.has(key))return;have.add(key);
+        let dd=s.local_date;{const tp=String(s.local_time||"").split(":").map(Number),ds=+s.duration_seconds>0?+s.duration_seconds:(+s.duration_minutes||0)*60;if(tp.length>=2&&ds>0&&tp[0]*3600+tp[1]*60+(tp[2]||0)+ds>=86400)dd=addDays(dd,1);}
+        const key=b.id+"|"+dd+"|"+s.local_time+"|"+start+"|"+end;if(have.has(key))return;have.add(key);
         const pr=mode==="pages"?end-start:(b.pages&&b.chapters?Math.round((end-start+1)*b.pages/b.chapters):0);
-        S.sessions.push({id:uid("x"),bookId:b.id,format:s.reading_method==="audio"?"Listening":"Reading",mode,start,end,pagesRead:pr,min:(+s.duration_seconds>0?Math.floor(+s.duration_seconds/60):+s.duration_minutes||0),sec:(+s.duration_seconds>0?Math.round(+s.duration_seconds)%60:0),date:s.local_date,time:s.local_time,rating:0,createdAt:Date.parse(s.session_at)||Date.now(),updatedAt:Date.now()});st.sessions++;
+        S.sessions.push({id:uid("x"),bookId:b.id,format:s.reading_method==="audio"?"Listening":"Reading",mode,start,end,pagesRead:pr,min:(+s.duration_seconds>0?Math.floor(+s.duration_seconds/60):+s.duration_minutes||0),sec:(+s.duration_seconds>0?Math.round(+s.duration_seconds)%60:0),date:dd,time:s.local_time,rating:0,createdAt:Date.parse(s.session_at)||Date.now(),updatedAt:Date.now()});st.sessions++;
       });
       if(ss.length)recalcProgress(b);
       else if(b.status==="finished"&&!b.pct){b.progress=b.pages||rs.current_page||0;b.pct=100;}
