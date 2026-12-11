@@ -912,6 +912,11 @@ const MONL=["January","February","March","April","May","June","July","August","S
 const DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const fmtD=s=>{if(!s)return "";const d=parseYmd(s);return MON[d.getMonth()]+" "+d.getDate()+", "+d.getFullYear();};
 const fmtT=t=>{if(!t)return "";const a=t.split(":").map(Number);return ((a[0]%12)||12)+":"+pad(a[1])+" "+(a[0]<12?"AM":"PM");};
+const fmtTs=(h,m,sc)=>((h%12)||12)+":"+pad(m)+(sc?":"+pad(sc):"")+" "+(h<12?"AM":"PM");
+const durSecs=s=>(s.min||0)*60+(s.sec||0);
+const durTxt=s=>{const m=s.min||0,c=s.sec||0;return (m?hm(m):"")+(m&&c?" ":"")+(c?c+" s":"");};
+/* start – end time; seconds only appear when they are not 0 */
+const fmtRange=s=>{if(!s.time)return "";const a=s.time.split(":").map(Number),st=a[0]*3600+a[1]*60+(a[2]||0),d=durSecs(s);const one=x=>fmtTs(Math.floor(x/3600),Math.floor(x%3600/60),x%60);if(!(d>0))return one(st);return one(st)+" – "+one((st+d)%86400);};
 const nowT=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes());};
 const hm=min=>{min=Math.round(min||0);const h=Math.floor(min/60),m=min%60;return h?h+"h "+pad(m)+"m":m+" min";};
 const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n;};
@@ -1011,6 +1016,21 @@ async function load(){
   try{d=await idbGet();storageOK=true;}catch(e){}
   if(!d){try{const t=localStorage.getItem(LSK);if(t){d=JSON.parse(t);storageOK=true;}}catch(e){}}
   if(d)S=normalize(d);
+  try{
+    if(S&&S.settings&&!S.settings.chFix1){
+      const by={};S.sessions.forEach(x=>{if(x.mode==="chapters")(by[x.bookId]=by[x.bookId]||[]).push(x);});
+      Object.keys(by).forEach(id=>{
+        const bk=S.books.find(x=>x.id===id),arr=by[id].sort((a,c)=>((a.date||"")+(a.time||"")).localeCompare((c.date||"")+(c.time||""))||(a.createdAt||0)-(c.createdAt||0));
+        let prev=null;
+        arr.forEach(x=>{
+          const old=x.end;
+          if((x.start===0||(prev!==null&&x.start===prev))&&x.end>=x.start){x.start+=1;if(bk&&bk.pages&&bk.chapters)x.pagesRead=Math.round(Math.max(0,x.end-x.start+1)*bk.pages/bk.chapters);}
+          prev=old;
+        });
+      });
+      S.settings.chFix1=true;
+    }
+  }catch(e){}
 }
 const book=id=>S.books.find(b=>b.id===id);
 const touch=o=>{o.updatedAt=Date.now();save();};
@@ -1119,7 +1139,7 @@ function cv(b,cls){
 const pill=st=>{const s=ST[st]||ST.toread;return '<span class="pill" style="background:'+alpha(s.c,.18)+';color:'+s.c+'">'+ico("st_"+(ST[st]?st:"toread"))+" "+s.l+"</span>";};
 
 /* ================= stats helpers ================= */
-function daySums(pr){const m={};for(const s of S.sessions){if(pr){const bk=book(s.bookId);if(!bk||!pr(bk))continue;}const o=m[s.date]||(m[s.date]={pages:0,min:0,books:[]});o.pages+=s.pagesRead||0;o.min+=s.min||0;if(o.books.indexOf(s.bookId)<0)o.books.push(s.bookId);}return m;}
+function daySums(pr){const m={};for(const s of S.sessions){if(pr){const bk=book(s.bookId);if(!bk||!pr(bk))continue;}const o=m[s.date]||(m[s.date]={pages:0,min:0,books:[]});o.pages+=s.pagesRead||0;o.min+=(s.min||0)+(s.sec||0)/60;if(o.books.indexOf(s.bookId)<0)o.books.push(s.bookId);}return m;}
 function streakDays(m){let d=ymd();if(!m[d])d=addDays(d,-1);let n=0;while(m[d]){n++;d=addDays(d,-1);}return n;}
 const finishedIn=(pre,pr)=>S.books.filter(b=>b.status==="finished"&&b.finish&&b.finish.indexOf(pre)===0&&(!pr||pr(b)));
 
@@ -1249,7 +1269,7 @@ function sessLabel(s){
 }
 function sessionItem(s){
   const b=book(s.bookId);
-  return '<div class="tli" data-act="editSession" data-id="'+s.id+'"><div class="tlt">'+fmtT(s.time)+(s.min?" · "+hm(s.min):"")+'</div><div class="tlb"><div><div class="tt">'+sessLabel(s)+'</div><div>'+esc(b?b.title:"(deleted book)")+'</div><div class="muted small">'+posText(s,b)+"</div></div>"+(b?cv(b,"xs"):"")+"</div></div>";
+  return '<div class="tli" data-act="editSession" data-id="'+s.id+'"><div class="tlt">'+fmtRange(s)+((s.min||s.sec)?" · "+durTxt(s):"")+'</div><div class="tlb"><div><div class="tt">'+sessLabel(s)+'</div><div>'+esc(b?b.title:"(deleted book)")+'</div><div class="muted small">'+posText(s,b)+"</div></div>"+(b?cv(b,"xs"):"")+"</div></div>";
 }
 VIEWS.today=function(){
   const d=UI.date,today=ymd(),sums=daySums(),dd=parseYmd(d);
@@ -1319,7 +1339,7 @@ const GSVG={
   badge:'<svg class="gfl" viewBox="0 0 64 64"><path d="M22 36l-8 24 12-5 6 7 4-22zM42 36l8 24-12-5-6 7-4-22z" fill="#e9a7a0" stroke="var(--text)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="32" cy="26" r="20" fill="var(--accent)" stroke="var(--text)" stroke-width="3"/><circle cx="32" cy="26" r="13" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 3"/><path d="M32 17l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#e9a7a0" stroke="var(--text)" stroke-width="1.5" stroke-linejoin="round"/></svg>',
   cal:d=>'<svg viewBox="0 0 40 44"><rect x="3" y="8" width="34" height="33" rx="5" fill="#fff" stroke="var(--text)" stroke-width="2.5"/><path d="M11 3v9M29 3v9M3 18h34" stroke="var(--text)" stroke-width="2.5" stroke-linecap="round"/></svg>'
 };
-const gSumRange=(pre)=>{let pg=0,mn=0;S.sessions.forEach(s=>{if(s.date&&s.date.indexOf(pre)===0){pg+=s.pagesRead||0;mn+=s.min||0;}});return{pg,mn};};
+const gSumRange=(pre)=>{let pg=0,mn=0;S.sessions.forEach(s=>{if(s.date&&s.date.indexOf(pre)===0){pg+=s.pagesRead||0;mn+=(s.min||0)+(s.sec||0)/60;}});return{pg,mn};};
 const gCard=(done,goal,unit,left)=>{
   const f=goal>0?Math.min(100,done/goal*100):0;
   return '<div class="gcard">'+GSVG.target+'<div class="gcr"><div class="gnum">'+(goal>0?"<b>"+done+"</b> / "+goal+" "+unit:done+" "+unit)+'</div><div class="bar acc"><i style="width:'+f+'%"></i></div><div class="gsub"><span>'+(goal>0?Math.round(f)+"%":"No goal set")+"</span><span>"+esc(left||"")+"</span></div></div></div>";
@@ -1574,7 +1594,7 @@ function statsOverview(){
   h+='<div class="card"><div class="topline" style="margin:0 0 8px"><button class="perb" data-act="perPick" data-k="cal">Activity — '+MON[cm-1]+" "+cy+" "+ic("chevd")+'</button><div class="wknav"><button data-act="calCfg" aria-label="Calendar settings">'+ic("set")+'</button><button data-act="calNav" data-d="-1" aria-label="Previous month">'+ic("left")+'</button><button data-act="calNav" data-d="1" aria-label="Next month">'+ic("right")+'</button></div></div><div class="cal">'+DOW.map(x=>'<div class="h">'+x[0]+"</div>").join("");
   for(let i=0;i<first.getDay();i++)h+='<div class="c"></div>';
   const cb=calBooks(U.cal);for(let d=1;d<=dim;d++){const k=U.cal+"-"+pad(d),bs=cb[k]||[],b=bs.length?book(bs[0]):null,src=b&&coverSrc(b);h+='<div class="c'+(bs.length?" on":"")+(src?" img":"")+(k===ymd()?" td":"")+'">'+(src?'<div class="bk3" title="'+d+'">'+bkInner(b)+"</div>":"<span>"+d+"</span>")+"</div>";}
-  const mp=U.cal,mS=SSf().filter(s=>s.date.indexOf(mp)===0),mMin=mS.reduce((a,s)=>a+(s.min||0),0);
+  const mp=U.cal,mS=SSf().filter(s=>s.date.indexOf(mp)===0),mMin=mS.reduce((a,s)=>a+(s.min||0)+(s.sec||0)/60,0);
   h+='</div><div class="trio"><div><em>'+ico("sx_sess")+'</em><b>'+mS.length+"</b><span>sessions</span></div><div><em>"+ico("sx_mtime")+"</em><b>"+hm(mMin)+"</b><span>total time</span></div><div><em>"+ico("sx_fin")+"</em><b>"+FI(mp).length+"</b><span>finished</span></div></div></div>";
   const rated=SBf().filter(b=>ratingOf(b)>0),dist=[5,4,3,2,1].map(n=>rated.filter(b=>Math.ceil(ratingOf(b))===n).length),mx=Math.max(1,...dist);
   h+='<div class="card"><h3>Ratings <span class="muted">'+rated.length+"</span></h3>"+dist.map((c,i)=>'<div class="rbar"><span style="width:92px">'+stars(5-i)+'</span><div class="tr"><i style="width:'+(c/mx*100)+'%"></i></div><span class="n">'+c+"</span></div>").join("")+"</div>";
@@ -1597,7 +1617,7 @@ ACT.monthNav=el=>{const a=UI.stats.month.split("-").map(Number),d=new Date(a[0],
 ACT.statsType=el=>{UI.stats.type=el.dataset.v;render();};
 function statsYear(){
   const y=UI.stats.year,pre=String(y),fin=FI(pre),sess=SSf().filter(s=>s.date.indexOf(pre)===0);
-  const pg=sess.reduce((a,s)=>a+(s.pagesRead||0),0),mn=sess.reduce((a,s)=>a+(s.min||0),0),days=new Set(sess.map(s=>s.date)).size;
+  const pg=sess.reduce((a,s)=>a+(s.pagesRead||0),0),mn=sess.reduce((a,s)=>a+(s.min||0)+(s.sec||0)/60,0),days=new Set(sess.map(s=>s.date)).size;
   const per=[...Array(12)].map((_,i)=>FI(pre+"-"+pad(i+1)).length),goal=num(S.settings.annualGoal),mxm=Math.max(...per);
   let h='<div class="card"><div class="topline" style="margin:0"><button class="perb big" data-act="perPick" data-k="year">'+y+" "+ic("chevd")+'</button><div class="wknav"><button data-act="yearNav" data-d="-1" aria-label="Previous year">'+ic("left")+'</button><button data-act="yearNav" data-d="1" aria-label="Next year">'+ic("right")+"</button></div></div></div>";
   h+='<div class="cards"><div class="stat"><em>'+ico("sx_pages")+'</em><b>'+pg.toLocaleString()+'</b><span>pages read</span></div><div class="stat"><em>'+ico("sx_rtime")+'</em><b>'+hm(mn)+'</b><span>reading time</span></div><div class="stat"><em>'+ico("sx_days")+'</em><b>'+days+'</b><span>reading days</span></div><div class="stat"><em>'+ico("sx_ppd")+'</em><b>'+(days?Math.round(pg/days):0)+"</b><span>pages per reading day</span></div></div>";
@@ -1761,7 +1781,7 @@ PAGES.view=function(pr){
     h+=bookOverview(b,ss);let pd="";const d0=ss.length?(b.start&&b.start<=ss[0].date?b.start:ss[0].date):"",dayN=d=>Math.round((parseYmd(d)-parseYmd(d0))/864e5)+1;
     h+='<div class="tl actl">'+ss.slice().reverse().map(s=>{
       const sep=s.date!==pd?'<div class="dsep"><span>Day '+dayN(s.date)+"</span></div>":"";pd=s.date;
-      return sep+'<div class="tli" data-act="editSession" data-id="'+s.id+'"><div class="tlrow"><div class="tlt">'+fmtD(s.date)+", "+fmtT(s.time)+(s.min?" · "+hm(s.min):"")+"</div>"+(done&&s.id===last?'<span class="fbadge">Finished</span>':"")+'</div><div class="tt"><b>'+sessLabel(s)+"</b> "+ic("edit")+'</div><div class="muted small">'+posText(s,b)+"</div></div>";}).join("")+'<div class="tli now" style="cursor:default"><div class="tlt">'+fmtD(ymd())+'</div><div class="nohint">How many pages have you read? '+DS()+'</div><div class="nowbtns"><button class="act" data-act="addSession" data-id="'+b.id+'">+ Add reading session</button></div></div></div>';
+      return sep+'<div class="tli" data-act="editSession" data-id="'+s.id+'"><div class="tlrow"><div class="tlt">'+fmtD(s.date)+", "+fmtRange(s)+((s.min||s.sec)?" · "+durTxt(s):"")+"</div>"+(done&&s.id===last?'<span class="fbadge">Finished</span>':"")+'</div><div class="tt"><b>'+sessLabel(s)+"</b> "+ic("edit")+'</div><div class="muted small">'+posText(s,b)+"</div></div>";}).join("")+'<div class="tli now" style="cursor:default"><div class="tlt">'+fmtD(ymd())+'</div><div class="nohint">How many pages have you read? '+DS()+'</div><div class="nowbtns"><button class="act" data-act="addSession" data-id="'+b.id+'">+ Add reading session</button></div></div></div>';
   }else if(tab==="notes"){
     const ns=S.notes.filter(n=>n.bookId===b.id).sort((a,c)=>c.at-a.at);
     h+=ns.map(noteCard).join("");
@@ -1896,8 +1916,8 @@ PAGES.session=function(pr,p){
   if(!p.init){
     p.init=true;
     const ex=pr.sid&&S.sessions.find(x=>x.id===pr.sid);
-    if(ex){DRAFT={id:ex.id,bookId:ex.bookId,format:ex.format||"Reading",mode:ex.mode||"pages",start:ex.start,end:ex.end,durOn:ex.min>0,durH:Math.floor(ex.min/60),durM:ex.min%60,date:ex.date,time:ex.time,rating:ex.rating||0,createdAt:ex.createdAt};}
-    else{const b=book(pr.bookId),se=defStartEnd(b,"pages"),mn=pr.dur||15;DRAFT={id:"",bookId:pr.bookId,format:pr.format||"Reading",mode:"pages",start:se[0],end:se[1],durOn:true,durH:Math.floor(mn/60),durM:mn%60,date:pr.date||ymd(),time:nowT(),rating:0};}
+    if(ex){DRAFT={id:ex.id,bookId:ex.bookId,format:ex.format||"Reading",mode:ex.mode||"pages",start:ex.start,end:ex.end,durOn:ex.min>0||ex.sec>0,durH:Math.floor(ex.min/60),durM:ex.min%60,durS:ex.sec||0,date:ex.date,time:ex.time,rating:ex.rating||0,createdAt:ex.createdAt};}
+    else{const b=book(pr.bookId),se=defStartEnd(b,"pages"),mn=pr.dur||15;DRAFT={id:"",bookId:pr.bookId,format:pr.format||"Reading",mode:"pages",start:se[0],end:se[1],durOn:true,durH:Math.floor(mn/60),durM:mn%60,durS:pr.sec||0,date:pr.date||ymd(),time:pr.time||nowT(),rating:0};}
   }
   const D=DRAFT,b=book(D.bookId),sc=scDraft();
   let h=phead('<span class="tw">'+(D.id?"Edit session":"New session")+'</span>','<button data-act="saveSession">'+(D.id?"Save":"Add")+"</button>")+'<div class="pg sesspg">';
@@ -1909,7 +1929,7 @@ PAGES.session=function(pr,p){
   if(D.mode==="percent")h+=row("Start %",fStep(sc,"start"))+row("Read progress %",fStep(sc,"end"));
   else h+=row("Start "+(D.mode==="chapters"?"chapter":"page"),fStep(sc,"start"))+row("End "+(D.mode==="chapters"?"chapter":"page"),fStep(sc,"end"));
   h+='<p class="muted" style="margin:14px 0 0">How long was your reading session?</p>'+row("Include duration",fTog(sc,"durOn",true));
-  if(D.durOn)h+=row("Duration",fInp(sc,"durH",{type:"number",mode:"numeric",t:"num",w:"64px",min:0})+" h "+fInp(sc,"durM",{type:"number",mode:"numeric",t:"num",w:"64px",min:0})+" min");
+  if(D.durOn)h+=row("Duration",fInp(sc,"durH",{type:"number",mode:"numeric",t:"num",w:"64px",min:0})+" h "+fInp(sc,"durM",{type:"number",mode:"numeric",t:"num",w:"64px",min:0})+" min "+fInp(sc,"durS",{type:"number",mode:"numeric",t:"num",w:"64px",min:0})+" s");
   h+='<p class="muted" style="margin:14px 0 0">Do you want to rate this book for this reading time?</p>'+row("Rating",rater(sc,"rating"));
   h+='<p class="muted" style="margin:14px 0 0">When was this reading session?</p>'+row("Session date",fInp(sc,"date",{type:"date"}))+row("Session time",fInp(sc,"time",{type:"time"}));
   if(D.id)h+='<button class="btn danger block" data-act="delSession" style="margin-top:24px">Delete this session</button>';
@@ -1929,7 +1949,7 @@ ACT.saveSession=()=>{
   if(end<start){toast("The end must not be before the start");return;}
   let pr=0;
   if(D.mode==="pages")pr=end-start;else if(D.mode==="chapters")pr=b.pages&&b.chapters?Math.round((end-start+1)*b.pages/b.chapters):0;else pr=b.pages?Math.round((end-start)/100*b.pages):0;
-  const rec={id:D.id||uid("x"),bookId:b.id,format:D.format,mode:D.mode,start,end,pagesRead:pr,min:D.durOn?num(D.durH)*60+num(D.durM):0,date:D.date||ymd(),time:D.time||nowT(),rating:num(D.rating),createdAt:D.createdAt||Date.now(),updatedAt:Date.now()};
+  const rec={id:D.id||uid("x"),bookId:b.id,format:D.format,mode:D.mode,start,end,pagesRead:pr,min:D.durOn?num(D.durH)*60+num(D.durM):0,sec:D.durOn?Math.max(0,Math.min(59,Math.round(num(D.durS)))):0,date:D.date||ymd(),time:D.time||nowT(),rating:num(D.rating),createdAt:D.createdAt||Date.now(),updatedAt:Date.now()};
   const i=S.sessions.findIndex(x=>x.id===rec.id),isNew=i<0;
   if(isNew)S.sessions.push(rec);else S.sessions[i]=rec;
   recalcProgress(b);if(rec.rating>0)b.rating=rec.rating;
@@ -1980,10 +2000,10 @@ ACT.tmrToggle=()=>{
 ACT.tmrFinish=()=>{
   const t=S.timer;if(!t)return;const e=elapsedMs();
   if(e<3000){toast("The timer hasn't run yet");return;}
-  const min=Math.max(1,Math.round(e/60000)),id=t.bookId,fmt=t.format;
+  const tot=Math.max(1,Math.round(e/1000)),min=Math.floor(tot/60),sec=tot%60,id=t.bookId,fmt=t.format,st=new Date(Date.now()-tot*1000),stT=pad(st.getHours())+":"+pad(st.getMinutes())+":"+pad(st.getSeconds()),stD=st.getFullYear()+"-"+pad(st.getMonth()+1)+"-"+pad(st.getDate());
   S.timer=null;saveNow();releaseWake();
   while(pages.length&&pages[pages.length-1].name==="timer")closePage();
-  openPage("session",{bookId:id,format:fmt,dur:min});
+  openPage("session",{bookId:id,format:fmt,dur:min,sec,time:stT,date:stD});
 };
 ACT.tmrDiscard=()=>{
   if(!S.timer)return;
@@ -2543,9 +2563,10 @@ async function importLeero(files){
         else if(s.start_chapter!=null&&s.end_chapter!=null){mode="chapters";start=+s.start_chapter;end=+s.end_chapter;}
         else return;
         if(end<start)return;
+        if(mode==="chapters")start+=1; /* Leero's start is where you already were; Book Tally counts from the first chapter you read */
         const key=b.id+"|"+s.local_date+"|"+s.local_time+"|"+start+"|"+end;if(have.has(key))return;have.add(key);
         const pr=mode==="pages"?end-start:(b.pages&&b.chapters?Math.round((end-start+1)*b.pages/b.chapters):0);
-        S.sessions.push({id:uid("x"),bookId:b.id,format:s.reading_method==="audio"?"Listening":"Reading",mode,start,end,pagesRead:pr,min:+s.duration_minutes||0,date:s.local_date,time:s.local_time,rating:0,createdAt:Date.parse(s.session_at)||Date.now(),updatedAt:Date.now()});st.sessions++;
+        S.sessions.push({id:uid("x"),bookId:b.id,format:s.reading_method==="audio"?"Listening":"Reading",mode,start,end,pagesRead:pr,min:(+s.duration_seconds>0?Math.floor(+s.duration_seconds/60):+s.duration_minutes||0),sec:(+s.duration_seconds>0?Math.round(+s.duration_seconds)%60:0),date:s.local_date,time:s.local_time,rating:0,createdAt:Date.parse(s.session_at)||Date.now(),updatedAt:Date.now()});st.sessions++;
       });
       if(ss.length)recalcProgress(b);
       else if(b.status==="finished"&&!b.pct){b.progress=b.pages||rs.current_page||0;b.pct=100;}
@@ -2644,19 +2665,19 @@ $("#fileBookmory").addEventListener("change",async e=>{const f=e.target.files&&e
 UI.stats.tr={r:"30",type:"pages",shape:"bars",from:"",to:""};
 const dd=(a,b)=>Math.round((parseYmd(b)-parseYmd(a))/864e5);
 const chOf=s=>s.mode==="chapters"?Math.max(0,(s.end||0)-(s.start||0)+1):0;
-function dsum(list){const m={};(list||SSf()).forEach(s=>{if(!s.date)return;const o=m[s.date]||(m[s.date]={pages:0,min:0,ch:0,n:0});o.pages+=s.pagesRead||0;o.min+=s.min||0;o.ch+=chOf(s);o.n++;});return m;}
+function dsum(list){const m={};(list||SSf()).forEach(s=>{if(!s.date)return;const o=m[s.date]||(m[s.date]={pages:0,min:0,ch:0,n:0});o.pages+=s.pagesRead||0;o.min+=(s.min||0)+(s.sec||0)/60;o.ch+=chOf(s);o.n++;});return m;}
 const vOf=(o,t)=>o?(t==="time"?o.min:t==="chapters"?o.ch:o.pages):0;
 const vTxt=(v,t)=>t==="time"?hm(v):Math.round(v).toLocaleString()+" "+(t==="chapters"?"chapters":"pages");
 function streakList(sums,from,to){const ds=Object.keys(sums).filter(d=>(!from||d>=from)&&(!to||d<=to)).sort(),out=[];let s=null,p=null;for(const d of ds){if(p&&addDays(p,1)===d){s.end=d;s.n++;}else{s={start:d,end:d,n:1};out.push(s);}p=d;}return out;}
-function speedOf(ss){let p=0,m=0;ss.forEach(s=>{if((s.min||0)>0&&(s.pagesRead||0)>0){p+=s.pagesRead;m+=s.min;}});return m?p/m*60:0;}
+function speedOf(ss){let p=0,m=0;ss.forEach(s=>{if(durSecs(s)>0&&(s.pagesRead||0)>0){p+=s.pagesRead;m+=durSecs(s)/60;}});return m?p/m*60:0;}
 const spdTxt=v=>v?(v>=10?Math.round(v):v.toFixed(1))+" p/h":"–";
 /* speed for one book: pages/hour if sessions have pages, otherwise chapters/hour, otherwise %/hour */
 function bookSpeedTxt(ss){
   const p=speedOf(ss);if(p)return spdTxt(p);
   const f=v=>(v>=10?Math.round(v):v.toFixed(1));
-  let c=0,m=0;ss.forEach(x=>{if(x.mode==="chapters"&&(x.min||0)>0){c+=chOf(x);m+=x.min;}});
+  let c=0,m=0;ss.forEach(x=>{if(x.mode==="chapters"&&durSecs(x)>0){c+=chOf(x);m+=durSecs(x)/60;}});
   if(m&&c)return f(c/m*60)+" ch/h";
-  let q=0;m=0;ss.forEach(x=>{if(x.mode==="percent"&&(x.min||0)>0){q+=Math.max(0,(x.end||0)-(x.start||0));m+=x.min;}});
+  let q=0;m=0;ss.forEach(x=>{if(x.mode==="percent"&&durSecs(x)>0){q+=Math.max(0,(x.end||0)-(x.start||0));m+=durSecs(x)/60;}});
   if(m&&q)return f(q/m*60)+" %/h";
   return "–";
 }
@@ -2723,10 +2744,10 @@ function statsTrends(){
     +typeSeg(type,hasCh)+'<div class="seg sm"><button class="'+(t.shape!=="line"?"on":"")+'" data-act="trShape" data-v="bars">Bars</button><button class="'+(t.shape==="line"?"on":"")+'" data-act="trShape" data-v="line">Line</button></div>'
     +chartHTML(ch.items,ch.every,t.shape,unit)
     +'<p class="muted small" style="text-align:center;margin:8px 0 0">Total '+vTxt(tot,type)+" · average "+avg(tot/n)+" per day"+(inR.length?" · "+avg(tot/inR.length)+" per reading day":"")+"</p></div>";
-  const ssR=SSf().filter(s=>s.date>=from&&s.date<=to),sumsR=dsum(ssR),finR=SBf().filter(b=>b.status==="finished"&&b.finish&&b.finish>=from&&b.finish<=to),pgR=ssR.reduce((a,s)=>a+(s.pagesRead||0),0),mnR=ssR.reduce((a,s)=>a+(s.min||0),0),chR=ssR.reduce((a,s)=>a+chOf(s),0);
+  const ssR=SSf().filter(s=>s.date>=from&&s.date<=to),sumsR=dsum(ssR),finR=SBf().filter(b=>b.status==="finished"&&b.finish&&b.finish>=from&&b.finish<=to),pgR=ssR.reduce((a,s)=>a+(s.pagesRead||0),0),mnR=ssR.reduce((a,s)=>a+(s.min||0)+(s.sec||0)/60,0),chR=ssR.reduce((a,s)=>a+chOf(s),0);
   const sl=streakList(all,from,to),best=sl.reduce((a,s)=>Math.max(a,s.n),0),cs=streakDays(all),bu=buys(t.r==="all"?null:from,to);
   h+='<div class="cards">'+sxCard("sx_fin",finR.length,"books finished")+sxCard("sx_pages",pgR.toLocaleString(),"pages read")+(hasCh?sxCard("sx_pages",chR.toLocaleString(),"chapters read"):"")+sxCard("sx_rtime",hm(mnR),"reading time")+sxCard("sx_sess",ssR.length,"sessions")+sxCard("sx_days",Object.keys(sumsR).length+" / "+n,"reading days")+sxCard("sx_speed",spdTxt(speedOf(ssR)),"reading speed")+sxCard("sx_best",best+(best===1?" day":" days"),"longest streak")+sxCard("sx_streak",cs+(cs===1?" day":" days"),"current streak")+sxCard("sx_buy",bu.n,"books purchased")+sxCard("sx_money",moneyTxt(bu.cur),"money spent")+"</div>";
-  if(!ssR.some(s=>s.min>0))h+='<p class="muted small" style="margin:-2px 0 10px">Reading time and speed only count sessions where a time was recorded.</p>';
+  if(!ssR.some(s=>durSecs(s)>0))h+='<p class="muted small" style="margin:-2px 0 10px">Reading time and speed only count sessions where a time was recorded.</p>';
   h+='<div class="card"><h3>Reading calendar</h3><p class="muted small" style="margin:0 0 6px">The darker the square, the more you read that day.</p>'+heatHTML(all,type,53,false)+"</div>";
   const top=streakList(all).sort((a,b)=>b.n-a.n||b.end.localeCompare(a.end)).slice(0,5);
   h+='<div class="card"><h3>Longest streaks</h3>'+(top.length?top.map((s,i)=>'<div class="skr"><b>'+(i===0?"🏆 ":"")+s.n+(s.n===1?" day":" days")+"</b><span>"+fmtD(s.start)+(s.n>1?" – "+fmtD(s.end):"")+"</span></div>").join(""):'<p class="muted">No reading days yet.</p>')+"</div>";
@@ -2754,7 +2775,7 @@ function overExtra(){
 /* per-book overview (Activity tab) */
 function bookOverview(b,ss){
   if(!ss.length)return "";
-  const sm=dsum(ss),dates=Object.keys(sm).sort(),first=dates[0],last=dates[dates.length-1],mn=ss.reduce((a,s)=>a+(s.min||0),0),pg=ss.reduce((a,s)=>a+(s.pagesRead||0),0),ch=ss.reduce((a,s)=>a+chOf(s),0);
+  const sm=dsum(ss),dates=Object.keys(sm).sort(),first=dates[0],last=dates[dates.length-1],mn=ss.reduce((a,s)=>a+(s.min||0)+(s.sec||0)/60,0),pg=ss.reduce((a,s)=>a+(s.pagesRead||0),0),ch=ss.reduce((a,s)=>a+chOf(s),0);
   const a=b.start&&b.start<first?b.start:first,z=b.status==="finished"&&b.finish?b.finish:last,per=Math.max(1,dd(a,z)+1),lastRead=b.status==="finished"&&b.finish&&b.finish>last?b.finish:last;
   let est="";
   if(b.status==="reading"&&b.pct>0&&b.pct<100){const pace=b.pct/(dd(first,ymd())+1),left=Math.ceil((100-b.pct)/pace);if(left<=730)est=fmtD(addDays(ymd(),left));}
