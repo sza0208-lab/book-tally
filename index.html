@@ -1292,14 +1292,17 @@ function backupBanner(){
 ACT.hideBanner=()=>{UI.noBanner=true;render();};
 ACT.doBackup=()=>doBackup();
 function posText(s,b){
-  if(s.mode==="chapters")return "I'm on chapter "+s.end+(b&&b.chapters?" of "+b.chapters:"");
-  if(s.mode==="percent")return "I'm at "+s.end+"%";
+  const pgAt=p=>b&&b.pages&&p>0?" · page "+Math.round(p)+" of "+b.pages:"";   /* page number worked out from the percentage / chapter */
+  if(s.mode==="chapters")return "I'm on chapter "+s.end+(b&&b.chapters?" of "+b.chapters:"")+(b&&b.chapters?pgAt(Math.min(1,s.end/b.chapters)*b.pages):"");
+  if(s.mode==="percent")return "I'm at "+s.end+"%"+pgAt(s.end/100*(b?b.pages:0));
   return "I'm on page "+s.end+(b&&b.pages?" of "+b.pages+" ("+Math.min(100,Math.round(s.end/b.pages*100))+"%)":"");
 }
 function sessLabel(s){
   const l=s.format==="Listening"?"🎧 ":"";
-  if(s.mode==="chapters")return l+"+ "+Math.max(0,s.end-s.start+1)+" chapters";
-  if(s.mode==="percent")return l+"+ "+Math.max(0,s.end-s.start)+"%";
+  const b=book(s.bookId),pg=(s.mode!=="pages"&&b&&b.pages)?(s.mode==="percent"?Math.round(Math.max(0,s.end-s.start)/100*b.pages):(b.chapters?Math.round(Math.max(0,s.end-s.start+1)*b.pages/b.chapters):0)):0;
+  const pt=pg>0?" · "+pg+" page"+(pg===1?"":"s"):"";
+  if(s.mode==="chapters")return l+"+ "+Math.max(0,s.end-s.start+1)+" chapters"+pt;
+  if(s.mode==="percent")return l+"+ "+Math.max(0,s.end-s.start)+"%"+pt;
   return l+"+ "+(s.pagesRead||0)+" pages";
 }
 function sessionItem(s){
