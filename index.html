@@ -689,8 +689,17 @@ h2,h3,.ttl,.pt,.vinfo .tt,.gtt,.gh2{font-family:var(--fonth)}
 .rv-lab::before{content:var(--star,"✦");color:var(--accent);font-size:.85rem}
 .rv-box{position:relative;border:1.5px dashed var(--line);border-radius:18px;padding:16px 14px 12px;margin-top:14px;background:color-mix(in srgb,#ff9ec4 13%,var(--panel))}
 .rv-box::before{content:"";position:absolute;top:-8px;left:20px;width:52px;height:15px;border-radius:3px;transform:rotate(-3deg);background:color-mix(in srgb,#ff9ec4 55%,transparent)}
+.rli{display:flex;gap:8px;margin:2px 0}.rlm{flex:none;min-width:1.3em;color:var(--muted)}.rle{height:.6em}
 .rv-box.hl{background:color-mix(in srgb,var(--gold) 14%,var(--panel))}
 .rv-box.hl::before{background:color-mix(in srgb,var(--gold) 50%,transparent)}
+.rv-box.hl-best{background:color-mix(in srgb,#7fd6a6 20%,var(--panel))}
+.rv-box.hl-best::before{background:color-mix(in srgb,#5cc48a 55%,transparent)}
+.rv-box.hl-worst{background:color-mix(in srgb,#ff9a9a 20%,var(--panel))}
+.rv-box.hl-worst::before{background:color-mix(in srgb,#ff7f86 55%,transparent)}
+.rv-box.hl-good{background:color-mix(in srgb,#86c8f5 20%,var(--panel))}
+.rv-box.hl-good::before{background:color-mix(in srgb,#5fb0ee 55%,transparent)}
+.rv-box.hl-bad{background:color-mix(in srgb,#b9a0f2 20%,var(--panel))}
+.rv-box.hl-bad::before{background:color-mix(in srgb,#9c80e6 55%,transparent)}
 .vpanel .rv-box{border:1.5px dashed var(--line)}
 .vpanel>.btn.ghost.block{border-radius:999px;border:1.5px dashed var(--line)}
 .vpanel>.btn.block:not(.ghost){border-radius:999px}
@@ -1143,6 +1152,9 @@ let DRAFT={};
 const fInp=(sc,path,o)=>{o=o||{};if(o.type==="date")return dFld(sc,path);if(o.type==="time")return tFld(sc,path);return '<input type="'+(o.type||"text")+'"'+(o.mode?' inputmode="'+o.mode+'"':"")+' value="'+esc(getPath(sc.o,path)==null?"":getPath(sc.o,path))+'" placeholder="'+esc(o.ph||"")+'" '+sc.a+' data-f="'+path+'" data-t="'+(o.t||"text")+'"'+(o.rr?' data-rr="1"':"")+(o.cls?' class="'+o.cls+'"':"")+(o.min!=null?' min="'+o.min+'"':"")+(o.w?' style="width:'+o.w+'"':"")+'>';};
 const fSel=(sc,path,opts,o)=>{o=o||{};const cur=getPath(sc.o,path);return '<select '+sc.a+' data-f="'+path+'" data-t="text"'+(o.rr?' data-rr="1"':"")+">"+opts.map(x=>{const v=Array.isArray(x)?x[0]:x,l=Array.isArray(x)?x[1]:x;return '<option value="'+esc(v)+'"'+(String(cur)===String(v)?" selected":"")+">"+esc(l)+"</option>";}).join("")+"</select>";};
 const fTog=(sc,path,rr)=>'<label class="sw"><input type="checkbox" '+sc.a+' data-f="'+path+'" data-t="bool"'+(rr?' data-rr="1"':"")+(getPath(sc.o,path)?" checked":"")+"><span></span></label>";
+/* text with line breaks, "- / * / •" bullets and "1." / "1)" numbering shown as tidy lists */
+const LIST_RE=/^(\s*)([-*•]|\d+[.)])\s+(.*)$/;
+const rich=t=>String(t==null?"":t).split("\n").map(l=>{const m=LIST_RE.exec(l);if(m){const mk=/^\d/.test(m[2])?m[2]:"•";return '<div class="rli"><span class="rlm">'+esc(mk)+'</span><span>'+esc(m[3])+'</span></div>';}return l.trim()?'<div>'+esc(l)+'</div>':'<div class="rle"></div>';}).join("");
 const fArea=(sc,path,ph,rows)=>'<textarea rows="'+(rows||3)+'" '+sc.a+' data-f="'+path+'" data-t="text" placeholder="'+esc(ph||"")+'">'+esc(getPath(sc.o,path)||"")+"</textarea>";
 const fStep=(sc,path,o)=>{o=o||{};return '<div class="stp"><button type="button" data-act="step" data-d="-1">−</button>'+fInp(sc,path,{type:"number",mode:"numeric",t:"num",rr:o.rr,min:o.min==null?0:o.min})+'<button type="button" data-act="step" data-d="1">+</button></div>';};
 const row=(l,c)=>'<div class="row"><label>'+l+'</label><div class="rc">'+c+"</div></div>";
@@ -1779,9 +1791,9 @@ function reviewView(b){
     h+='<div class="rv-grid"><div class="rv-t avg"><div class="ico">'+ico("rv_avg")+'</div><div><b>'+fmtN(avg)+'</b><small class="of">/5</small><small>avg. rating</small></div></div>';
   }else h+='<div class="rv-grid">';
   h+=moods.map(m=>'<div class="rv-t"><div class="ico">'+ico("mo_"+m[0])+'</div><div><b>'+R[m[0]]+'</b><small class="of">/5</small><small>'+m[0]+"</small></div></div>").join("")+"</div>";
-  if(R.text)h+='<div class="rv-lab">Review</div><div class="rv-box">'+esc(R.text).replace(/\n/g,"<br>")+"</div>";
-  const hl=[[ico("rv_best")+" Best character",R.bestChar.name,R.bestChar.why],[ico("rv_worst")+" Worst character",R.worstChar.name,R.worstChar.why],[ico("rv_good")+" Best moment",R.bestMoment,""],[ico("rv_bad")+" Worst moment",R.worstMoment,""]].filter(x=>x[1]);
-  if(hl.length)h+='<div class="rv-lab">Highlights</div>'+hl.map(x=>'<div class="rv-box hl" style="margin-bottom:8px"><b>'+x[0]+"</b><br>"+esc(x[1])+(x[2]?'<div class="muted small" style="margin-top:4px">'+esc(x[2])+"</div>":"")+"</div>").join("");
+  if(R.text)h+='<div class="rv-lab">Review</div><div class="rv-box">'+rich(R.text)+"</div>";
+  const hl=[[ico("rv_best")+" Best character",R.bestChar.name,R.bestChar.why,"hl-best"],[ico("rv_worst")+" Worst character",R.worstChar.name,R.worstChar.why,"hl-worst"],[ico("rv_good")+" Best moment",R.bestMoment,"","hl-good"],[ico("rv_bad")+" Worst moment",R.worstMoment,"","hl-bad"]].filter(x=>x[1]);
+  if(hl.length)h+='<div class="rv-lab">Highlights</div>'+hl.map(x=>'<div class="rv-box hl '+x[3]+'" style="margin-bottom:8px"><b>'+x[0]+"</b>"+rich(x[1])+(x[2]?'<div class="muted small" style="margin-top:4px">'+esc(x[2])+"</div>":"")+"</div>").join("");
   return h+'<button class="btn ghost block" style="margin-top:18px" data-act="editReview" data-id="'+b.id+'">'+ic("edit")+" Edit review</button>"+delRevBtn(b);
 }
 
@@ -1915,7 +1927,7 @@ PAGES.rev=function(pr){
   h+='<div class="elab">Mood</div>'+MOODS.map(m=>row(ico("mo_"+m[0])+" "+m[0][0].toUpperCase()+m[0].slice(1),rater(sc,"review."+m[0]))).join("");
   h+='<h3 style="margin:18px 0 6px">Final thoughts</h3><div class="seg"><button class="'+(rt==="review"?"on":"")+'" data-act="rtab" data-v="review">Review</button><button class="'+(rt==="summary"?"on":"")+'" data-act="rtab" data-v="summary">Summary</button></div>'+fArea(sc,rt==="review"?"review.text":"review.summary",rt==="review"?"Write your review…":"A short line, e.g. I absolutely loved this book!",5);
   h+='<h3 style="margin:18px 0 6px">Character highlights</h3>'+blk(ico("rv_best")+" Best character",fInp(sc,"review.bestChar.name",{ph:"Character name"})+'<div style="height:6px"></div>'+fInp(sc,"review.bestChar.why",{ph:"Why this character stood out…"}))+blk(ico("rv_worst")+" Worst character",fInp(sc,"review.worstChar.name",{ph:"Character name"})+'<div style="height:6px"></div>'+fInp(sc,"review.worstChar.why",{ph:"What didn't work for you…"}));
-  h+='<h3 style="margin:18px 0 6px">Moment highlights</h3>'+blk(ico("rv_good")+" Best moment",fArea(sc,"review.bestMoment","Describe the best moment in the book…",3))+blk(ico("rv_bad")+" Worst moment",fArea(sc,"review.worstMoment","Describe the weakest moment…",3));
+  h+='<h3 style="margin:18px 0 6px">Moment highlights</h3>'+blk(ico("rv_good")+" Best moment",fArea(sc,"review.bestMoment","Describe the best moment… (start lines with - or 1. for a list)",3))+blk(ico("rv_bad")+" Worst moment",fArea(sc,"review.worstMoment","Describe the weakest moment… (start lines with - or 1. for a list)",3));
   return h+"</div></div>";
 };
 ACT.rtab=el=>{const p=pages[pages.length-1];p.props.rtab=el.dataset.v;drawPage(p);};
@@ -2915,6 +2927,15 @@ document.addEventListener("change",e=>{
   if(el.dataset.f!==undefined)readInto(el,true);
   else if(el.dataset.chg&&CHG[el.dataset.chg])CHG[el.dataset.chg](el,e);
   else if(el.dataset.le){const x=S[el.dataset.le].find(y=>y.id===el.dataset.id);if(x){x[el.dataset.k]=el.value.trim();if(el.dataset.k==="emoji"&&x.img&&x.emoji){delete x.img;render();}x.updatedAt=Date.now();save();}}
+});
+document.addEventListener("beforeinput",e=>{
+  const t=e.target;if(!t||t.tagName!=="TEXTAREA"||(e.inputType!=="insertLineBreak"&&e.inputType!=="insertParagraph"))return;
+  const v=t.value,p=t.selectionStart,a=v.lastIndexOf("\n",p-1)+1,line=v.slice(a,p),m=LIST_RE.exec(line);
+  if(!m||t.selectionEnd!==p)return;
+  e.preventDefault();
+  if(!m[3].trim()){t.setRangeText("",a,p,"end");}  /* empty bullet + Enter ends the list */
+  else{const n=/^\d/.test(m[2])?(parseInt(m[2],10)+1)+m[2].slice(-1):m[2];t.setRangeText("\n"+m[1]+n+" ",p,p,"end");}
+  t.dispatchEvent(new Event("input",{bubbles:true}));
 });
 document.addEventListener("input",e=>{
   const el=e.target;
