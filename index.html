@@ -1908,7 +1908,7 @@ ACT.edTxt=el=>{
   if(el.dataset.f==="series.name")opts=S.books.filter(x=>x.id!==b.id&&x.series&&x.series.on&&x.series.name&&x.series.name.trim()).map(x=>x.series.name.trim());
   else if(el.dataset.f==="publisher")opts=S.books.filter(x=>x.id!==b.id&&x.publisher&&x.publisher.trim()).map(x=>x.publisher.trim());
   opts=[...new Set(opts)].sort((a,c)=>a.localeCompare(c));
-  const pick=opts.length?'<div class="pickbox"><small>Or choose an existing one</small><div class="chips">'+opts.map(o=>'<button type="button" class="chip pick'+(o===v?" on":"")+'" data-act="edPick" data-v="'+esc(o)+'">'+esc(o)+"</button>").join("")+"</div></div>":"";
+  const pick=opts.length?'<div class="pickbox"><small>Or choose an existing one</small><div class="search" style="margin:6px 0 8px">'+ic("search")+'<input type="search" placeholder="Search…" data-input="edq"></div><div class="chips">'+opts.map(o=>'<button type="button" class="chip pick'+(o===v?" on":"")+'" data-act="edPick" data-v="'+esc(o)+'">'+esc(o)+"</button>").join("")+"</div></div>":"";
   modal("<h3>"+esc(el.dataset.t)+"</h3>"+(el.dataset.multi?'<textarea id="edtv" rows="9">'+esc(v)+"</textarea>":'<input type="text" id="edtv" value="'+esc(v)+'">')+pick+'<div class="btns"><button class="btn" data-act="edTxtOk">Save</button><button class="btn ghost" data-act="mcancel">Cancel</button></div>');
   setTimeout(()=>{const i=$("#edtv");if(i)i.focus();},50);
 };
@@ -1949,12 +1949,17 @@ ACT.delBook=async el=>{
 };
 ACT.pickCover=el=>{const f=$("#fileCover");f.dataset.bk=el.dataset.id;f.value="";f.click();};
 ACT.chips=el=>openPage("chips",{bk:el.dataset.bk,kind:el.dataset.kind});
+function chipListHTML(pr){
+  const b=book(pr.bk),q=(pr.q||"").trim().toLowerCase();if(!b)return "";
+  const L=[...S[pr.kind]].sort((a,c)=>String(a.name).localeCompare(String(c.name),undefined,{sensitivity:"base"})).filter(x=>!q||String(x.name).toLowerCase().includes(q));
+  return L.length?L.map(x=>'<button class="chip'+(b[pr.kind].indexOf(x.id)>=0?" on":"")+'" data-act="chipToggle" data-id="'+x.id+'">'+eLab(x)+"</button>").join(""):'<span class="muted">Nothing found. Use “Create new…” below to add it.</span>';
+}
 PAGES.chips=function(pr){
-  const b=book(pr.bk),L=S[pr.kind];if(!b)return "";
-  return phead(pr.kind==="subjects"?"Subjects":"Collections",'<button data-act="back">Done</button>')+'<div class="pg"><div class="chips" style="margin-top:6px">'+L.map(x=>'<button class="chip'+(b[pr.kind].indexOf(x.id)>=0?" on":"")+'" data-act="chipToggle" data-id="'+x.id+'">'+eLab(x)+"</button>").join("")+'</div><div class="row" style="margin-top:16px;border:0;gap:6px"><input type="text" id="chipnew" placeholder="Create new…" style="flex:1"><button class="btn sm" data-act="chipAdd">Add</button></div></div>';
+  const b=book(pr.bk);if(!b)return "";
+  return phead(pr.kind==="subjects"?"Subjects":"Collections",'<button data-act="back">Done</button>')+'<div class="pg"><div class="search">'+ic("search")+'<input type="search" id="chipq" placeholder="Search '+(pr.kind==="subjects"?"subjects":"collections")+'" value="'+esc(pr.q||"")+'" data-input="chipq"></div><div class="chips" id="chiplist" style="margin-top:10px">'+chipListHTML(pr)+'</div><div class="row" style="margin-top:16px;border:0;gap:6px"><input type="text" id="chipnew" placeholder="Create new…" style="flex:1"><button class="btn sm" data-act="chipAdd">Add</button></div></div>';
 };
 ACT.chipToggle=el=>{const p=pages[pages.length-1],b=book(p.props.bk),k=p.props.kind,i=b[k].indexOf(el.dataset.id);if(i>=0)b[k].splice(i,1);else b[k].push(el.dataset.id);touch(b);drawPage(p);};
-ACT.chipAdd=()=>{const p=pages[pages.length-1],b=book(p.props.bk),k=p.props.kind,v=$("#chipnew").value.trim();if(!v)return;let x=S[k].find(y=>y.name.toLowerCase()===v.toLowerCase());if(!x){x={id:uid(k[0]),name:v,emoji:"",updatedAt:Date.now()};S[k].push(x);}if(b[k].indexOf(x.id)<0)b[k].push(x.id);touch(b);drawPage(p);};
+ACT.chipAdd=()=>{const p=pages[pages.length-1],b=book(p.props.bk),k=p.props.kind,v=$("#chipnew").value.trim();if(!v)return;let x=S[k].find(y=>y.name.toLowerCase()===v.toLowerCase());if(!x){x={id:uid(k[0]),name:v,emoji:"",updatedAt:Date.now()};S[k].push(x);}if(b[k].indexOf(x.id)<0)b[k].push(x.id);p.props.q="";touch(b);drawPage(p);};
 
 /* ================= Session page ================= */
 function defStartEnd(b,mode){
@@ -2172,6 +2177,8 @@ async function doSearch(p){
 let addTimer=0;
 const INP={
   libq:el=>{UI.lib.q=el.value;const r=$("#libres");if(r){r.innerHTML=libResults();libWatch();}},
+  chipq:el=>{const p=pages[pages.length-1];p.props.q=el.value;const c=$("#chiplist",p.el);if(c)c.innerHTML=chipListHTML(p.props);},
+  edq:el=>{const q=el.value.trim().toLowerCase();document.querySelectorAll(".pickbox .chip").forEach(c=>{c.style.display=!q||c.textContent.toLowerCase().includes(q)?"":"none";});},
   pickq:el=>{const p=pages[pages.length-1];p.props.q=el.value;$("#pickgrid",p.el).innerHTML=pickGridHTML(p.props);},
   addq:el=>{const p=pages[pages.length-1];p.props.q=el.value;clearTimeout(addTimer);addTimer=setTimeout(()=>doSearch(p),700);}
 };
