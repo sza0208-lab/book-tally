@@ -609,7 +609,7 @@ h2,h3,.ttl,.pt,.vinfo .tt,.gtt,.gh2{font-family:var(--fonth)}
 .tli:not(.now) .tlb::after{content:var(--star,"✦");position:absolute;top:5px;right:10px;color:var(--accent);opacity:.35;font-size:10px;pointer-events:none}
 .tli .tt{display:inline-block;background:var(--accent);color:var(--ink);border-radius:999px;padding:1px 12px;font-size:.88rem;font-weight:800;margin-bottom:3px}
 .tli .nohint{color:var(--muted);font-size:.88rem;margin:0 0 6px}
-.tli .tlb .cv{border-radius:8px}
+.tli .tlb .cv{border-radius:8px;align-self:center}   /* keep the 2:3 shape; don't stretch to the card height when the title wraps */
 .tli{padding-bottom:14px}
 .goal .gl{font-size:.82rem}
 /* v20: cuter notes */
