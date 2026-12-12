@@ -1969,7 +1969,6 @@ PAGES.session=function(pr,p){
   if(D.mode==="chapters")h+='<p class="small muted" style="margin:6px 0 0">Start = the first chapter you read this time. If you enter the chapter you had already finished (e.g. you were on 36 and type 36 → 44), it is counted from the next chapter, so you get +8, not +9.</p>';
   h+='<p class="muted" style="margin:14px 0 0">How long was your reading session?</p>'+row("Include duration",fTog(sc,"durOn",true));
   if(D.durOn)h+=row("Duration",fInp(sc,"durH",{type:"number",mode:"numeric",t:"num",w:"64px",min:0})+" h "+fInp(sc,"durM",{type:"number",mode:"numeric",t:"num",w:"64px",min:0})+" min "+fInp(sc,"durS",{type:"number",mode:"numeric",t:"num",w:"64px",min:0})+" s");
-  h+='<p class="muted" style="margin:14px 0 0">Do you want to rate this book for this reading time?</p>'+row("Rating",rater(sc,"rating"));
   h+='<p class="muted" style="margin:14px 0 0">When was this reading session?</p>'+row("Session date",fInp(sc,"date",{type:"date"}))+row("Session time",fInp(sc,"time",{type:"time"}))+'<p class="muted small" style="margin:6px 0 0">Time is when you started. If you read past midnight, set the date to the day you finished.</p>';
   if(D.id)h+='<button class="btn danger block" data-act="delSession" style="margin-top:24px">Delete this session</button>';
   return h+"</div>";
