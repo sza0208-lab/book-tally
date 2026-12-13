@@ -1875,6 +1875,16 @@ PAGES.view=function(pr){
     }
     h+=secH("col","Collections","advanced");
     if(!pr.c_col)h+=b.collections.length?'<div class="chips">'+chipsOf(S.collections,b.collections)+"</div>":'<p class="muted small" style="margin:0">Not in any collection.</p>';
+    h+=secH("own","Ownership","advanced");
+    if(!pr.c_own){
+      const ow=b.ownership||"none",dd=v=>v?fmtD(v):"",rc=v=>v&&v!=="None"?v:"";
+      let rows="";
+      if(ow==="owned"&&b.purchase&&b.purchase.on){const p=b.purchase;rows=kv("Purchased on",dd(p.date))+kv("Price",[p.currency,p.price].filter(Boolean).join(" "))+kv("Shop",p.shop)+kv("Review copy",rc(p.review))+kv("Comment",p.comment);}
+      else if(ow==="borrowed"&&b.loan&&b.loan.on){const p=b.loan;rows=kv("Borrowed on",dd(p.borrow))+kv("Due date",dd(p.due))+kv("Lender",p.lender)+kv("Review copy",rc(p.review))+kv("Comment",p.comment);}
+      else if(ow==="gifted"&&b.gift&&b.gift.on){const p=b.gift;rows=kv("Received on",dd(p.received))+kv("Gifted by",p.by)+kv("Review copy",rc(p.review))+kv("Comment",p.comment);}
+      h+='<div class="vkv"><span>Status</span><span>'+ownIco(ow)+" "+esc(OWNL[ow])+"</span></div>"+rows;
+      if(ow!=="none"&&!rows)h+='<p class="muted small" style="margin:6px 0 0">No details yet — tap Edit.</p>';
+    }
     h+='<hr class="vhr"><button class="vshare" data-act="shareBook" data-id="'+b.id+'">'+ic("share")+" Share this book</button>";
     h+='<button class="vdel" data-act="delBook" data-id="'+b.id+'">'+ic("trash")+" Delete book and history</button>";
   }else if(tab==="activity"){
