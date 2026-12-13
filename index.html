@@ -494,7 +494,8 @@ img.sg{width:1em;height:1em;object-fit:contain}
 .dy.sel.has b::after{background:var(--ink)}
 .goal{padding-bottom:16px;margin-bottom:20px;border-bottom:1.5px dashed var(--line)}
 .pr button.rst{background:none;color:#d96a6a;padding:6px 4px;border-radius:8px}
-.fprev{border:1.5px dashed var(--line);border-radius:16px;padding:14px 16px;margin:4px 0 14px;background:var(--panel)}
+.fstick{position:sticky;top:var(--phh,56px);z-index:4;margin:0 -16px 6px;padding:8px 16px 14px;background:var(--panel)}
+.fprev{border:1.5px dashed var(--line);border-radius:16px;padding:14px 16px;margin:0;background:var(--panel)}
 .fprev .fh{font-family:var(--fonth);font-size:1.3rem;font-weight:800}
 .fprev p{margin:6px 0}
 .fprev .fn{font-family:var(--fontn);font-style:italic;color:var(--muted)}
@@ -1486,10 +1487,11 @@ function loadFonts(){
 }
 let fontOpen=null;
 const FSEC=[["H","Headings","fontH",1],["B","Text","font",0],["N","Notes","fontN",1]];
-PAGES.fonts=function(){
+PAGES.fonts=function(pr,p){
   const s=S.settings,cf=customFonts();
+  if(p&&p.el)requestAnimationFrame(()=>{const ph=p.el.querySelector(".phead");if(ph)p.el.style.setProperty("--phh",ph.offsetHeight+"px");});
   let h='<div class="phead"><button class="pb" data-act="back">'+ic("left")+' Back</button><div class="pt">Fonts</div><div class="pr"><button class="rst" data-act="fontReset">Reset</button></div></div><div class="pg">';
-  h+='<div class="fprev"><div class="fh">A quiet place to read</div><p>Fonts you pick show up everywhere in the app.</p><div class="fn">“The best sentences stay with us long after the page turns.”</div></div>';
+  h+='<div class="fstick"><div class="fprev"><div class="fh">A quiet place to read</div><p>Fonts you pick show up everywhere in the app.</p><div class="fn">“The best sentences stay with us long after the page turns.”</div></div></div>';
   FSEC.forEach(sec=>{
     const cur=(sec[0]==="B"?(s.font||"system"):(s[sec[2]]||"same"));
     const keys=(sec[3]?["same"]:[]).concat(Object.keys(FONTS),cf.map(f=>"c_"+f.id));
