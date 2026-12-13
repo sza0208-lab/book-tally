@@ -500,6 +500,17 @@ img.sg{width:1em;height:1em;object-fit:contain}
 .fprev .fn{font-family:var(--fontn);font-style:italic;color:var(--muted)}
 .flab{display:flex;align-items:center;gap:10px;margin:16px 0 8px;color:var(--muted);font-size:.9rem}
 .flab::before{content:"";width:26px;height:1px;background:var(--muted);opacity:.6}
+.fsel{display:flex;align-items:center;gap:12px;width:100%;padding:10px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);text-align:left}
+.fsel .i{flex:none;width:18px;height:18px;color:var(--muted)}
+.fsel .faz,.frow .faz{flex:none;width:44px;text-align:center;font-size:1.7rem;color:var(--text)}
+.fnm{flex:1;min-width:0;font-size:1.05rem;overflow-wrap:anywhere}
+.flist{margin-top:8px;border:1.5px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+.frow{position:relative;display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line);color:var(--text)}
+.frow:first-child{border-top:0}
+.frow.on{background:var(--accent-soft);color:var(--accent)}
+.frow .fck{flex:none;font-weight:800}
+.frow .fx{flex:none;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line);background:var(--panel);display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.frow .fx .i{width:12px;height:12px}
 .fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .ftile{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-size:.85rem;color:var(--muted)}
 .ftile .faz{width:100%;height:68px;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--line);border-radius:12px;font-size:1.9rem;color:var(--text);background:var(--panel)}
@@ -1473,6 +1484,7 @@ function loadFonts(){
     try{new FontFace("BTF_"+f.id,"url("+f.data+")").load().then(ff=>{document.fonts.add(ff);}).catch(()=>{delete _ffDone[f.id];});}catch(e){delete _ffDone[f.id];}
   });
 }
+let fontOpen=null;
 const FSEC=[["H","Headings","fontH",1],["B","Text","font",0],["N","Notes","fontN",1]];
 PAGES.fonts=function(){
   const s=S.settings,cf=customFonts();
@@ -1481,16 +1493,20 @@ PAGES.fonts=function(){
   FSEC.forEach(sec=>{
     const cur=(sec[0]==="B"?(s.font||"system"):(s[sec[2]]||"same"));
     const keys=(sec[3]?["same"]:[]).concat(Object.keys(FONTS),cf.map(f=>"c_"+f.id));
-    h+='<div class="flab">'+sec[1]+'</div><div class="fgrid">'+keys.map(k=>'<div class="ftile'+(cur===k?" on":"")+'" data-act="fontSet" data-w="'+sec[0]+'" data-k="'+k+'" role="button" tabindex="0"><span class="faz" style="font-family:'+esc(fontCSS(k===("same")?(sec[0]==="B"?"system":"same"):k)).replace(/&quot;/g,"'")+'">Az</span><span>'+esc(fontName(k))+"</span>"+(k.indexOf("c_")===0?'<button class="fx" data-act="fontDel" data-k="'+k+'" aria-label="Remove font">'+ic("x")+"</button>":"")+"</div>").join("")+"</div>";
+    const open=fontOpen===sec[0];
+    const ff=k=>esc(fontCSS(k==="same"?(sec[0]==="B"?"system":"same"):k)).replace(/&quot;/g,"'");
+    h+='<div class="flab">'+sec[1]+'</div><button type="button" class="fsel" data-act="fontTog" data-w="'+sec[0]+'" aria-expanded="'+open+'"><span class="faz" style="font-family:'+ff(cur)+'">Az</span><span class="fnm" style="font-family:'+ff(cur)+'">'+esc(fontName(cur))+'</span>'+ic(open?"chevu":"chevd")+'</button>';
+    if(open)h+='<div class="flist">'+keys.map(k=>'<div class="frow'+(cur===k?" on":"")+'" data-act="fontSet" data-w="'+sec[0]+'" data-k="'+k+'" role="button" tabindex="0"><span class="faz" style="font-family:'+ff(k)+'">Az</span><span class="fnm" style="font-family:'+ff(k)+'">'+esc(fontName(k))+'</span>'+(cur===k?'<span class="fck">✓</span>':"")+(k.indexOf("c_")===0?'<button class="fx" data-act="fontDel" data-k="'+k+'" aria-label="Remove font">'+ic("x")+"</button>":"")+"</div>").join("")+"</div>";
   });
   h+='<label class="btn block" style="margin-top:22px;text-align:center;cursor:pointer">'+ic("plus")+' Import a font file<input type="file" accept=".ttf,.otf,.woff,.woff2,font/*" data-chg="fontImport" hidden></label><p class="muted small" style="margin:8px 0 0">TTF, OTF, WOFF or WOFF2. The font is saved inside the app on this device and is included in your JSON backup, so a big font makes the backup bigger.</p>';
   return h+"</div>";
 };
 ACT.fonts=()=>openPage("fonts",{});
+ACT.fontTog=el=>{fontOpen=fontOpen===el.dataset.w?null:el.dataset.w;const p=pages[pages.length-1];if(p&&p.name==="fonts")drawPage(p);};
 ACT.fontSet=el=>{
   const k=el.dataset.k,w=el.dataset.w,s=S.settings;
   if(w==="B")s.font=k==="same"?"system":k;else if(w==="H")s.fontH=k;else s.fontN=k;
-  saveNow();applyTheme();const p=pages[pages.length-1];if(p&&p.name==="fonts")drawPage(p);render();
+  fontOpen=null;saveNow();applyTheme();const p=pages[pages.length-1];if(p&&p.name==="fonts")drawPage(p);render();
 };
 ACT.fontReset=()=>{const s=S.settings;s.font="system";s.fontH="same";s.fontN="same";saveNow();applyTheme();const p=pages[pages.length-1];if(p&&p.name==="fonts")drawPage(p);render();};
 ACT.fontDel=async(el,e)=>{
