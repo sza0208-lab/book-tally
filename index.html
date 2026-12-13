@@ -939,6 +939,8 @@ const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelect
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=p=>(p||"")+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const pad=n=>String(n).padStart(2,"0");
+/* price → always 2 decimals: 40 → 40.00, 12.3 → 12.30, 34.267 → 34.27 */
+const fmtPrice=v=>{let t=String(v==null?"":v).replace(/[^\d.,-]/g,"");if(!t)return "";t=/^-?\d+,\d{1,2}$/.test(t)?t.replace(",","."):t.replace(/,/g,"");const n=parseFloat(t);return isNaN(n)?String(v):(Math.round((n+Number.EPSILON)*100)/100).toFixed(2);};
 const ymd=(d=new Date())=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const parseYmd=s=>{const a=String(s).split("-").map(Number);return new Date(a[0],a[1]-1,a[2]||1);};
 const addDays=(s,n)=>{const d=parseYmd(s);d.setDate(d.getDate()+n);return ymd(d);};
@@ -1022,7 +1024,7 @@ const defaults=()=>({v:1,books:[],sessions:[],notes:[],collections:[{id:"c-fav",
 const newBook=(o)=>Object.assign({id:uid("b"),title:"",author:"",status:"toread",cover:"",format:"Paperback",pages:0,chapters:0,desc:"",publisher:"",year:"",
   series:{on:false,name:"",num:1},language:"",translators:"",isbn10:"",isbn13:"",asin:"",fiction:true,subjects:[],collections:[],ownership:"none",
   loan:{on:false,borrow:"",due:"",lender:"",review:"None",comment:""},gift:{on:false,received:"",by:"",review:"None",comment:""},
-  purchase:{on:false,date:"",price:"",currency:"$",shop:"",review:"None",comment:""},start:"",finish:"",rating:0,
+  purchase:{on:false,date:"",price:"",currency:"RM",shop:"",review:"None",comment:""},start:"",finish:"",rating:0,
   review:{text:"",summary:"",plot:0,characters:0,style:0,ending:0,romance:0,coziness:0,humor:0,sadness:0,mystery:0,insight:0,tension:0,spice:0,bestChar:{name:"",why:""},worstChar:{name:"",why:""},bestMoment:"",worstMoment:""},
   progress:0,pct:0,createdAt:Date.now(),updatedAt:Date.now()},o||{});
 function normBook(b){
@@ -1079,6 +1081,10 @@ async function load(){
     }
     /* chFix2: a chapter session whose Start equals the chapter the previous session ended on (e.g. typed "36 → 44" after finishing 36)
        counted that chapter twice (+9 instead of +8). Move such starts to the next chapter. Runs once, in true end-time order. */
+    if(S&&S.settings&&!S.settings.rmFix1){
+      S.books.forEach(b=>{const p=b.purchase;if(!p)return;if((p.currency==="$"||!p.currency)&&!p.price)p.currency="RM";if(p.price)p.price=fmtPrice(p.price);});
+      S.settings.rmFix1=true;
+    }
     if(S&&S.settings&&!S.settings.endFix1){
       S.sessions.forEach(x=>{if(x.date&&x.time&&durSecs(x)>0&&tSt(x)+durSecs(x)>=86400)x.date=addDays(x.date,1);});
       S.settings.endFix1=true;
@@ -1879,7 +1885,7 @@ PAGES.view=function(pr){
     if(!pr.c_own){
       const ow=b.ownership||"none",dd=v=>v?fmtD(v):"",rc=v=>v&&v!=="None"?v:"";
       let rows="";
-      if(ow==="owned"&&b.purchase&&b.purchase.on){const p=b.purchase;rows=kv("Purchased on",dd(p.date))+kv("Price",[p.currency,p.price].filter(Boolean).join(" "))+kv("Shop",p.shop)+kv("Review copy",rc(p.review))+kv("Comment",p.comment);}
+      if(ow==="owned"&&b.purchase&&b.purchase.on){const p=b.purchase;rows=kv("Purchased on",dd(p.date))+kv("Price",[p.currency,fmtPrice(p.price)].filter(Boolean).join(" "))+kv("Shop",p.shop)+kv("Review copy",rc(p.review))+kv("Comment",p.comment);}
       else if(ow==="borrowed"&&b.loan&&b.loan.on){const p=b.loan;rows=kv("Borrowed on",dd(p.borrow))+kv("Due date",dd(p.due))+kv("Lender",p.lender)+kv("Review copy",rc(p.review))+kv("Comment",p.comment);}
       else if(ow==="gifted"&&b.gift&&b.gift.on){const p=b.gift;rows=kv("Received on",dd(p.received))+kv("Gifted by",p.by)+kv("Review copy",rc(p.review))+kv("Comment",p.comment);}
       h+='<div class="vkv"><span>Status</span><span>'+ownIco(ow)+" "+esc(OWNL[ow])+"</span></div>"+rows;
@@ -2662,7 +2668,7 @@ async function importLeero(files){
       /* ownership, purchase, loan, gift */
       const o=lb.ownership||{};
       if(o.status&&b.ownership==="none"&&{owned:1,gifted:1,borrowed:1}[o.status])b.ownership=o.status;
-      if(o.purchase_details_enabled||o.purchase_date||o.shop||o.price){b.purchase.on=true;fillF(b.purchase,"date",o.purchase_date);fillF(b.purchase,"shop",o.shop);fillF(b.purchase,"price",o.price==null?"":String(o.price));if(o.price!=null)b.purchase.currency=o.price_currency||b.purchase.currency;fillF(b.purchase,"comment",o.purchase_comment);}
+      if(o.purchase_details_enabled||o.purchase_date||o.shop||o.price){b.purchase.on=true;fillF(b.purchase,"date",o.purchase_date);fillF(b.purchase,"shop",o.shop);fillF(b.purchase,"price",o.price==null?"":fmtPrice(o.price));if(o.price!=null)b.purchase.currency=o.price_currency||b.purchase.currency;fillF(b.purchase,"comment",o.purchase_comment);}
       if(o.loan_details_enabled||o.borrow_date||o.lender){b.loan.on=true;fillF(b.loan,"borrow",o.borrow_date);fillF(b.loan,"due",o.borrow_due_date);fillF(b.loan,"lender",o.lender);fillF(b.loan,"comment",o.borrow_comment);}
       if(o.gifted_details_enabled||o.gifted_date||o.gifted_from){b.gift.on=true;fillF(b.gift,"received",o.gifted_date);fillF(b.gift,"by",o.gifted_from);fillF(b.gift,"comment",o.gifted_comment);}
       /* cover */
@@ -2766,7 +2772,7 @@ async function importBookmory(file){
       const pd=dmy(r["Purchase records #1 - Purchased day"]),ps=r["Purchase records #1 - Purchased from"],pp=r["Purchase records #1 - Price"],pm=r["Purchase records #1 - Memo"];
       if(pd||ps||pp){
         let pf=!b.purchase.on;b.purchase.on=true;pf=fillF(b.purchase,"date",pd)||pf;pf=fillF(b.purchase,"shop",ps)||pf;pf=fillF(b.purchase,"comment",pm)||pf;
-        const m=String(pp).match(/^\s*([^\d.,-]*?)\s*([\d.,]+)\s*$/);if(m){pf=fillF(b.purchase,"price",m[2].replace(/,/g,""))||pf;if(m[1]&&pf)b.purchase.currency=m[1];}
+        const m=String(pp).match(/^\s*([^\d.,-]*?)\s*([\d.,]+)\s*$/);if(m){pf=fillF(b.purchase,"price",fmtPrice(m[2].replace(/,/g,"")))||pf;if(m[1]&&pf)b.purchase.currency=m[1];}
         if(b.ownership==="none")b.ownership="owned";if(pf)st.purchases++;
       }
       const ld=dmy(r["Borrowing records #1 - Loan date"]),lu=dmy(r["Borrowing records #1 - Due date"]),ll=r["Borrowing records #1 - Lender"];
@@ -2805,7 +2811,7 @@ function bookSpeedTxt(ss){
   if(m&&q)return f(q/m*60)+" %/h";
   return "–";
 }
-function buys(from,to,books){const r=(books||SBf()).filter(b=>b.purchase&&b.purchase.on&&(!from||(b.purchase.date&&b.purchase.date>=from&&b.purchase.date<=to)));const cur={};r.forEach(b=>{const c=(b.purchase.currency||"").trim()||"$";cur[c]=(cur[c]||0)+num(b.purchase.price);});return {n:r.length,cur};}
+function buys(from,to,books){const r=(books||SBf()).filter(b=>b.purchase&&b.purchase.on&&(!from||(b.purchase.date&&b.purchase.date>=from&&b.purchase.date<=to)));const cur={};r.forEach(b=>{const c=(b.purchase.currency||"").trim()||"RM";cur[c]=(cur[c]||0)+num(b.purchase.price);});return {n:r.length,cur};}
 const moneyTxt=cur=>{const k=Object.keys(cur).filter(c=>cur[c]>0);return k.length?k.map(c=>c+" "+cur[c].toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})).join(" · "):"–";};
 const sxCard=(ic,v,l)=>'<div class="stat"><em>'+ico(ic)+"</em><b>"+v+"</b><span>"+l+"</span></div>";
 const mxTxt=(mx,u)=>'<div class="bmax">'+esc(u||"")+" max "+(mx>=100?Math.round(mx).toLocaleString():+mx.toFixed(1))+"</div>";
@@ -2992,7 +2998,7 @@ function readInto(el,isChange){
 document.addEventListener("click",e=>{const el=e.target.closest("[data-act]");if(!el)return;const f=ACT[el.dataset.act];if(f)f(el,e);});
 document.addEventListener("change",e=>{
   const el=e.target;
-  if(el.dataset.f!==undefined)readInto(el,true);
+  if(el.dataset.f!==undefined){if(el.dataset.f==="purchase.price"){const p=fmtPrice(el.value);if(p!==el.value)el.value=p;}readInto(el,true);}
   else if(el.dataset.chg&&CHG[el.dataset.chg])CHG[el.dataset.chg](el,e);
   else if(el.dataset.le){const x=S[el.dataset.le].find(y=>y.id===el.dataset.id);if(x){x[el.dataset.k]=el.value.trim();if(el.dataset.k==="emoji"&&x.img&&x.emoji){delete x.img;render();}x.updatedAt=Date.now();save();}}
 });
