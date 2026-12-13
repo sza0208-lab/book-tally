@@ -389,6 +389,17 @@ h2,h3{margin:0}
 .scard .slab{margin-top:3px}
 .scard .sstack .bk3.b{top:0}
 /* v9: custom icons */
+.selb{display:inline-flex;align-items:center;gap:8px;max-width:100%;background:var(--accent-soft);border-radius:12px;padding:8px 12px;font-weight:600;color:var(--text);text-align:left}
+.selb .selt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.selb .i{flex:none;width:16px;height:16px;color:var(--muted)}
+#esel{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:20px}
+#esel .esback{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+#esel .esbox{position:relative;width:100%;max-width:420px;max-height:72vh;overflow-y:auto;background:var(--panel);border-radius:22px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.esrow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:16px 18px;border-top:1px solid var(--line);font-size:1.1rem;color:var(--text);text-align:left}
+.esrow:first-child{border-top:0}
+.esrow .esr{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--muted)}
+.esrow.on .esr{border-color:var(--accent);background:radial-gradient(circle,var(--accent) 0 45%,transparent 50%)}
+.esrow .eic{width:1.4em;height:1.4em}
 .eic{width:1.2em;height:1.2em;object-fit:contain;vertical-align:-.22em}
 .rv-t .ico .eic{width:1.5em;height:1.5em;vertical-align:middle}
 .pill .eic,.chip .eic{width:1.15em;height:1.15em}
@@ -1624,7 +1635,7 @@ function libSheetHTML(){
   return '<h3 style="text-align:center;margin-bottom:6px">Library view</h3>'
    +row("Group by",'<select data-chg="libGroup"><option value="grid"'+(L.view!=="series"?" selected":"")+'>None</option><option value="series"'+(L.view==="series"?" selected":"")+">Series</option></select>")
    +row("Sort by",'<select data-chg="libSort">'+[["added","Recently added"],["title","Title A–Z"],["author","Author A–Z"],["rating","Highest rated"],["finished","Recently finished"]].map(o=>'<option value="'+o[0]+'"'+(L.sort===o[0]?" selected":"")+">"+o[1]+"</option>").join("")+"</select>")
-   +row("Collection",'<select data-chg="libColl"><option value="">All collections</option>'+S.collections.map(c=>'<option value="'+c.id+'"'+(L.coll===c.id?" selected":"")+">"+esc((c.emoji||"")+" "+c.name)+"</option>").join("")+"</select>")
+   +row("Collection",eSelect("libColl","",L.coll||"","All collections",S.collections.map(c=>[c.id,eLab(c)])))
    +row("Show status",sw("showStatus"))+row("Show rating",sw("showRating"))
    +'<div class="btns"><button class="btn" data-act="mcancel">Done</button></div>';
 }
@@ -1792,6 +1803,27 @@ const OWNL={none:"None",owned:"Owned",borrowed:"Borrowed",gifted:"Gifted"};
 const ownIco=k=>k==="none"?"—":ico("ow_"+k);
 const eHTML=x=>x.img?'<img class="eic" src="'+srcOf(x.img)+'" alt="">':esc(x.emoji||"");
 const eLab=x=>{const e=eHTML(x);return (e?e+" ":"")+esc(x.name);};
+/* dropdown that can show custom icon images (a phone's native <select> can only show text) */
+const ESEL={};let eselN=0;
+function eSelect(chg,k,cur,all,items){
+  const id="es"+(++eselN);ESEL[id]={chg,k,all,items};
+  const it=items.find(x=>x[0]===cur);
+  return '<button type="button" class="selb" data-act="eselOpen" data-id="'+id+'" data-v="'+esc(cur||"")+'"><span class="selt">'+(it?it[1]:esc(all))+'</span>'+ic("chevd")+'</button>';
+}
+ACT.eselOpen=el=>{
+  const d=ESEL[el.dataset.id];if(!d)return;const cur=el.dataset.v||"";
+  const row=(v,h)=>'<button type="button" class="esrow'+(v===cur?" on":"")+'" data-act="eselPick" data-id="'+el.dataset.id+'" data-v="'+esc(v)+'"><span class="selt">'+h+'</span><span class="esr"></span></button>';
+  const o=document.createElement("div");o.id="esel";
+  o.innerHTML='<div class="esback" data-act="eselClose"></div><div class="esbox">'+row("",esc(d.all))+d.items.map(x=>row(x[0],x[1])).join("")+"</div>";
+  document.body.appendChild(o);
+};
+ACT.eselClose=()=>{const o=document.getElementById("esel");if(o)o.remove();};
+ACT.eselPick=el=>{
+  const d=ESEL[el.dataset.id],v=el.dataset.v||"";ACT.eselClose();if(!d)return;
+  const b=document.querySelector('.selb[data-id="'+el.dataset.id+'"]');
+  if(b){b.dataset.v=v;const it=d.items.find(x=>x[0]===v);b.querySelector(".selt").innerHTML=it?it[1]:esc(d.all);}
+  if(CHG[d.chg])CHG[d.chg]({value:v,dataset:{k:d.k}});
+};
 function toIcon(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const w=im.naturalWidth||96,h=im.naturalHeight||96,k=Math.min(96/w,96/h),c=document.createElement("canvas");c.width=c.height=96;c.getContext("2d").drawImage(im,(96-w*k)/2,(96-h*k)/2,w*k,h*k);URL.revokeObjectURL(u);res(c.toDataURL("image/png"));};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("image"));};im.src=u;});}
 const ratingWord=a=>a>=4.5?"excellent":a>=3.5?"great":a>=2.5?"good":a>=1.5?"okay":"disappointing";
 const fmtN=x=>String(Math.round(x*100)/100);
@@ -2451,8 +2483,8 @@ function sfHTML(){
   const f=UI.stats.f||{},sel=(k,opts,all)=>'<select data-chg="sfSet" data-k="'+k+'"><option value="">'+all+"</option>"+opts.map(o=>'<option value="'+esc(o[0])+'"'+(f[k]===o[0]?" selected":"")+">"+esc(o[1])+"</option>").join("")+"</select>";
   return '<h3 style="text-align:center;margin-bottom:6px">Filter statistics</h3><p class="muted small" style="margin:0 0 8px;text-align:center">Only books that match are counted in Overview, Month and Year.</p>'
    +row("Format",sel("fmt",FORMATS.map(x=>[x,x]),"All formats"))
-   +row("Collection",sel("coll",S.collections.map(c=>[c.id,((c.emoji||"")+" "+c.name).trim()]),"All collections"))
-   +row("Subject",sel("sub",S.subjects.map(c=>[c.id,((c.emoji||"")+" "+c.name).trim()]),"All subjects"))
+   +row("Collection",eSelect("sfSet","coll",f.coll||"","All collections",S.collections.map(c=>[c.id,eLab(c)])))
+   +row("Subject",eSelect("sfSet","sub",f.sub||"","All subjects",S.subjects.map(c=>[c.id,eLab(c)])))
    +'<div class="btns"><button class="btn ghost" data-act="sfClrAll">Clear all</button><button class="btn" data-act="mcancel">Done</button></div>';
 }
 ACT.sfOpen=()=>modal(sfHTML());
